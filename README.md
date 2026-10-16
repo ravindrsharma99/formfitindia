@@ -304,7 +304,9 @@ backend on **Render**, with the database off for the first launch:
   `uvicorn app.main:app --host 0.0.0.0 --port $PORT`, health check `/health`.
   [`render.yaml`](render.yaml) is a Blueprint for this. The Worker reaches it
   server-side, so `CORS_ORIGINS` does not need the frontend origin.
-- **Database** — optional. Leave `DB_ENABLED=false`; add Supabase Postgres later.
+- **Database** — optional. Leave `DB_ENABLED=false`; add Supabase Postgres later
+  (use its **Session pooler** URI, and keep Alembic as the schema owner — skip
+  Supabase's "Connect GitHub").
 - **Auto-deploy** — pushes to `main` that touch `frontend/**` build with
   pre-rendering and publish to Cloudflare Workers via
   [`.github/workflows/deploy-frontend.yml`](.github/workflows/deploy-frontend.yml)

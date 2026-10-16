@@ -539,11 +539,46 @@ publish.
 
 ### 5. Enabling the database later (Supabase)
 
-Create a Postgres project on Supabase, then on Render set
-`DB_ENABLED=true` and `DATABASE_URL=<Supabase connection string>` and run
-`alembic upgrade head` (see [`DATABASE.md`](DATABASE.md)). Until then, leave the
-database off — accounts, saved history and background jobs are the only features
-that need it.
+Optional. Nothing on the site needs it: the tools are stateless, and accounts,
+saved history and the job queue stay off while `DB_ENABLED=false`. Do this only
+when you want sign-in or opt-in history.
+
+> **Skip Supabase's "Connect GitHub" step.** It deploys SQL found in
+> `supabase/migrations/` on every push, but this project versions its schema with
+> **Alembic** (`backend/alembic/versions/`, see [DATABASE.md](DATABASE.md)). Two
+> tools owning one schema drift apart — let Alembic own it.
+
+1. Create the Supabase project, then **Project Settings → Database → Connection
+   string → Session pooler** and copy the URI. Use the **pooler** (IPv4), not the
+   direct `db.<ref>.supabase.co` host, which is IPv6-only and not reliably
+   reachable from Render.
+2. Add these to the Render service (Environment):
+   - `DATABASE_URL=<pooler URI>`
+   - `DB_ENABLED=true`
+   - `AUTH_SECRET_KEY=<strong random value>` — sessions/tokens are signed with it
+     (`python -c "import secrets; print(secrets.token_urlsafe(48))"`)
+   - `FRONTEND_BASE_URL=https://formfitindia.ravindrsharma99.workers.dev`
+   - optionally `CORS_ORIGINS` — only needed if a browser calls the API
+     directly; the Worker proxy makes it same-origin
+3. Apply the schema, pointed at Supabase:
+
+   ```bash
+   cd backend
+   DATABASE_URL='<pooler URI>' ./venv/bin/alembic upgrade head
+   ```
+
+   The API also creates missing tables on startup, but Alembic owns the schema
+   history — run this so `alembic_version` is correct.
+4. Restart and check:
+
+   ```bash
+   curl -s https://formfitindia.onrender.com/api/v1/health
+   # {"status":"ok",...,"database":"connected"}
+   ```
+
+   `disabled` → `DB_ENABLED=false` or no `DATABASE_URL`; `not_initialized` → the
+   engine never started; `error` → cannot connect (usually a wrong password, or
+   the IPv6-only direct host instead of the pooler).
 
 ## Containerisation
 
