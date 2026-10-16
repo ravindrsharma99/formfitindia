@@ -1,0 +1,72 @@
+/* ==========================================================================
+   Profile / account page
+   ========================================================================== */
+
+.profile-page {
+  max-width: 720px;
+}
+
+/* ------------------------------ Details card ------------------------------ */
+.profile-details {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-5);
+}
+
+.profile-avatar {
+  flex: 0 0 auto;
+  width: 64px;
+  height: 64px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  user-select: none;
+}
+
+.profile-details__body {
+  min-width: 0;
+}
+
+.profile-details__name {
+  margin: 0 0 var(--space-2);
+  font-size: 1.25rem;
+}
+
+.profile-details__row {
+  margin: 0 0 var(--space-1);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  font-size: 0.9rem;
+  color: var(--color-text-muted);
+}
+
+.profile-details__label {
+  min-width: 108px;
+  font-weight: 600;
+  color: var(--color-text-subtle);
+}
+
+/* ------------------------------ Sections ------------------------------ */
+.profile-section {
+  margin-bottom: var(--space-5);
+}
+
+.profile-section h2 {
+  margin-top: 0;
+}
+
+.profile-section form {
+  margin-top: var(--space-3);
+}
+
+.profile-section .btn-row {
+  margin-top: var(--space-4);
+}

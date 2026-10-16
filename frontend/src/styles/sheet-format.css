@@ -1,0 +1,217 @@
+/* ==========================================================================
+   Spreadsheet formatting toolbar + selection styles.
+   Loaded after global.css (imported from SpreadsheetGrid) so these rules can
+   refine the existing .sheet-* classes without touching the global stylesheet.
+   ========================================================================== */
+
+.sheet-format-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-alt);
+}
+
+.sheet-format-group {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.sheet-format-group + .sheet-format-group {
+  padding-left: var(--space-2);
+  border-left: 1px solid var(--color-border);
+}
+
+.sheet-format-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  height: 28px;
+  padding: 0 6px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: 0.85rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.sheet-format-btn:hover {
+  background: var(--color-primary-soft);
+}
+
+.sheet-format-btn.is-active {
+  background: var(--color-primary-soft);
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+.sheet-format-btn--icon {
+  min-width: 26px;
+  padding: 0 4px;
+  color: var(--color-text-muted);
+}
+
+.sheet-format-btn--wide {
+  min-width: auto;
+  padding: 0 var(--space-3);
+}
+
+.sheet-format-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.sheet-format-field__label {
+  font-size: 0.8rem;
+  color: var(--color-text-muted);
+}
+
+.sheet-format-size,
+.sheet-format-width,
+.sheet-format-number {
+  height: 28px;
+  padding: 0 6px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: 0.85rem;
+}
+
+.sheet-format-size,
+.sheet-format-width {
+  width: 68px;
+}
+
+.sheet-format-number {
+  max-width: 190px;
+}
+
+/* Colour swatches (text + fill) */
+.sheet-format-swatch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 6px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  cursor: pointer;
+}
+
+.sheet-format-swatch__label {
+  font-weight: 700;
+  font-size: 0.8rem;
+  line-height: 1;
+}
+
+.sheet-format-swatch__label--fill {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 3px;
+  font-size: 0;
+}
+
+.sheet-format-swatch input[type="color"] {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.sheet-format-swatch input[type="color"]::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+.sheet-format-swatch input[type="color"]::-webkit-color-swatch {
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+}
+
+.sheet-format-ref {
+  margin-left: auto;
+  min-width: 3.5rem;
+  padding: 2px var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+/* ------------------------------ Selection ------------------------------ */
+
+.sheet-grid__cell--selected {
+  background: rgba(11, 110, 79, 0.08);
+}
+
+.sheet-grid__cell--active {
+  background: rgba(11, 110, 79, 0.16);
+}
+
+/* --------------------------- Frozen rows/cols --------------------------- */
+
+.sheet-grid__row--frozen td,
+.sheet-grid__row--frozen th {
+  background: var(--color-surface);
+}
+
+.sheet-grid__row--frozen th.sheet-grid__head--active {
+  background: var(--color-primary-soft);
+}
+
+.sheet-grid__row--frozen td.sheet-grid__cell--selected {
+  background: rgba(11, 110, 79, 0.08);
+}
+
+.sheet-grid__row--frozen td.sheet-grid__cell--active {
+  background: rgba(11, 110, 79, 0.16);
+}
+
+.sheet-grid__head--frozen {
+  box-shadow: 1px 0 0 var(--color-border);
+}
+
+/* Freeze-first-row toggle */
+.sheet-freeze {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.sheet-freeze input {
+  accent-color: var(--color-primary);
+}
+
+@media (max-width: 640px) {
+  .sheet-format-bar {
+    gap: var(--space-1);
+  }
+
+  .sheet-format-btn--wide {
+    flex: 1 1 100%;
+  }
+
+  .sheet-format-ref {
+    margin-left: 0;
+  }
+}

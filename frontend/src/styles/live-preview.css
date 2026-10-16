@@ -1,0 +1,123 @@
+/* ==========================================================================
+   Live image editing — two-pane layout + canvas preview
+   Imported by LiveImagePreview; reuses tokens from global.css.
+   ========================================================================== */
+
+.live-editor {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.live-editor__preview,
+.live-editor__controls {
+  min-width: 0;
+}
+
+/* ------------------------------ Preview card ------------------------------ */
+.live-preview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  background: var(--color-surface-alt);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+
+.live-preview__label {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-text-subtle);
+}
+
+.live-preview__canvas-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 160px;
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  /* Checkerboard shows through any transparent pixels. */
+  background:
+    repeating-conic-gradient(#eceef2 0% 25%, #ffffff 0% 50%) 50% / 20px 20px;
+}
+
+.live-preview__canvas {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 420px;
+  border-radius: 4px;
+  background: transparent;
+}
+
+.live-preview__caption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+  font-size: 0.8rem;
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.live-preview__caption strong {
+  color: var(--color-text);
+}
+
+.live-preview__note {
+  color: var(--color-text-subtle);
+}
+
+/* ------------------------------ Empty state ------------------------------ */
+.live-preview__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 240px;
+  padding: var(--space-5);
+  text-align: center;
+  color: var(--color-text-muted);
+  background: var(--color-surface-alt);
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius);
+}
+
+.live-preview__empty-icon {
+  font-size: 2rem;
+  line-height: 1;
+}
+
+.live-preview__empty p {
+  margin: 0;
+  max-width: 34ch;
+  font-size: 0.9rem;
+}
+
+/* ------------------------------ Responsive ------------------------------ */
+@media (min-width: 900px) {
+  .live-editor {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--space-5);
+  }
+
+  .live-editor__preview {
+    position: sticky;
+    /* Sit just below the 60px sticky site header. */
+    top: 76px;
+  }
+
+  .live-preview__canvas {
+    max-height: 520px;
+  }
+}

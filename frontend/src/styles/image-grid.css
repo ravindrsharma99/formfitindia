@@ -1,0 +1,155 @@
+/* ==========================================================================
+   FormFit India — visual multi-image grid
+   Large, reorderable thumbnails for the Image → PDF tools. Mirrors the look
+   of the visual PDF page manager; reuses the tokens from global.css.
+   ========================================================================== */
+
+.image-grid {
+  list-style: none;
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.image-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: var(--space-2);
+  box-shadow: var(--shadow-sm);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.image-card:hover {
+  border-color: var(--color-border-strong);
+  box-shadow: var(--shadow);
+}
+
+/* ------------------------------ Thumbnail ------------------------------ */
+.image-card__thumb {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  /* Checkerboard shows through transparent PNGs / GIFs. */
+  background:
+    repeating-conic-gradient(#eceef2 0% 25%, #ffffff 0% 50%) 50% / 20px 20px;
+}
+
+.image-card__img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.image-card__empty {
+  font-size: 2rem;
+  line-height: 1;
+  color: var(--color-text-subtle);
+}
+
+.image-card__badge {
+  position: absolute;
+  top: var(--space-2);
+  left: var(--space-2);
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: var(--color-primary);
+  color: #fff;
+  font-size: 0.78rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  box-shadow: var(--shadow-sm);
+}
+
+/* ------------------------------ Body ------------------------------ */
+.image-card__body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0 var(--space-1);
+}
+
+.image-card__name {
+  font-weight: 600;
+  font-size: 0.85rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.image-card__meta {
+  color: var(--color-text-subtle);
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ------------------------------ Actions ------------------------------ */
+.image-card__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-1);
+  margin-top: auto;
+  padding: 0 var(--space-1);
+}
+
+.image-card__remove {
+  color: var(--color-danger);
+}
+
+.image-card__remove:hover:not(:disabled) {
+  border-color: var(--color-danger);
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+
+/* ------------------------------ Empty state ------------------------------ */
+.image-grid__empty {
+  margin-top: var(--space-4);
+  padding: var(--space-5) var(--space-4);
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  text-align: center;
+  color: var(--color-text-muted);
+}
+
+.image-grid__empty-icon {
+  font-size: 1.6rem;
+  line-height: 1;
+}
+
+.image-grid__empty p {
+  margin: var(--space-2) 0 0;
+  font-size: 0.9rem;
+}
+
+/* ------------------------------ Responsive ------------------------------ */
+@media (min-width: 640px) {
+  .image-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 900px) {
+  .image-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}

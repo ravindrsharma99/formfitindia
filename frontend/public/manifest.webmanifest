@@ -1,0 +1,33 @@
+{
+  "name": "FormFit India — Free Online Image, PDF, Excel & Word Tools",
+  "short_name": "FormFit",
+  "description": "Free online image, PDF, Excel and Word tools. Compress, resize, convert, merge, split and edit files in your browser — fast, private and no sign-up.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#0b6e4f",
+  "background_color": "#0b6e4f",
+  "lang": "en-IN",
+  "dir": "ltr",
+  "categories": ["productivity", "utilities"],
+  "icons": [
+    {
+      "src": "/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/og-image.png",
+      "sizes": "1200x630",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/vite.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

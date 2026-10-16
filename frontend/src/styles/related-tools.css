@@ -1,0 +1,15 @@
+/**
+ * "Related tools" internal-linking block rendered at the bottom of each tool
+ * page (see ToolRouteExtras). It reuses the shared .tool-grid card styles, so
+ * this file only owns the section spacing.
+ */
+
+.related-tools {
+  margin-top: var(--space-5);
+  margin-bottom: var(--space-6);
+}
+
+.related-tools__title {
+  font-size: 1.15rem;
+  margin-bottom: var(--space-4);
+}

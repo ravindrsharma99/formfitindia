@@ -1,0 +1,16 @@
+User-agent: *
+Allow: /
+
+# The JSON API is not content — keep crawlers out of it.
+Disallow: /api/
+
+# Auth, account and one-time flows add no value in search results.
+Disallow: /login
+Disallow: /register
+Disallow: /forgot-password
+Disallow: /reset-password
+Disallow: /profile
+Disallow: /history
+Disallow: /jobs
+
+Sitemap: https://formfitindia.in/sitemap.xml

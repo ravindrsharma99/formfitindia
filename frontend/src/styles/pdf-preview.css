@@ -1,0 +1,325 @@
+/* ==========================================================================
+   FormFit India — live PDF preview
+   Shared styles for the two-pane visual PDF editors and the live preview.
+   ========================================================================== */
+
+/* ------------------------------ Two-pane layout ------------------------------ */
+.pdf-live-editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+  margin-top: var(--space-4);
+}
+
+.pdf-live-editor__preview {
+  min-width: 0;
+}
+
+.pdf-live-editor__controls {
+  min-width: 0;
+}
+
+/* The controls keep their existing field spacing but drop the extra top gap
+   now that the two panes sit side by side. */
+.pdf-live-editor__controls > .field-grid:first-child {
+  margin-top: 0;
+}
+
+@media (min-width: 900px) {
+  .pdf-live-editor {
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+    gap: var(--space-5);
+  }
+
+  .pdf-live-editor__preview {
+    position: sticky;
+    top: var(--space-4);
+  }
+}
+
+/* ------------------------------ Preview shell ------------------------------ */
+.pdf-preview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  background: var(--color-surface-alt);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: var(--space-3);
+}
+
+.pdf-preview__viewport {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 320px;
+  padding: var(--space-2);
+}
+
+.pdf-preview__stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  line-height: 0;
+}
+
+.pdf-preview__img {
+  display: block;
+  flex: none;
+  transform-origin: center center;
+  transition: transform 0.18s ease;
+  background: #fff;
+  box-shadow: var(--shadow);
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+/* Before the natural size is known, keep the image inside the viewport instead
+   of forcing a specific box. */
+.pdf-preview__img:not(.pdf-preview__img--sized) {
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 520px;
+}
+
+.pdf-preview__overlay {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* ------------------------------ Empty / status ------------------------------ */
+.pdf-preview__empty {
+  text-align: center;
+  color: var(--color-text-subtle);
+  padding: var(--space-6) var(--space-4);
+}
+
+.pdf-preview__empty p {
+  margin: var(--space-2) 0 0;
+  font-size: 0.9rem;
+}
+
+.pdf-preview__empty-icon {
+  font-size: 2.4rem;
+  opacity: 0.6;
+}
+
+.pdf-preview__status {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: 0.85rem;
+  background: rgba(247, 248, 250, 0.72);
+  pointer-events: none;
+  text-align: center;
+}
+
+.pdf-preview__spinner {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 3px solid var(--color-border-strong);
+  border-top-color: var(--color-primary);
+  animation: pdf-preview-spin 0.8s linear infinite;
+}
+
+@keyframes pdf-preview-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.pdf-preview__error {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  max-width: 90%;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-sm);
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+  font-size: 0.9rem;
+}
+
+/* ------------------------------ Page navigation ------------------------------ */
+.pdf-preview__nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+}
+
+.pdf-preview__nav-button {
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-surface);
+  color: var(--color-text);
+  border-radius: var(--radius-sm);
+  min-width: 40px;
+  height: 34px;
+  padding: 0 var(--space-2);
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.pdf-preview__nav-button:hover:not(:disabled) {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+.pdf-preview__nav-button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.pdf-preview__page {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+/* ------------------------------ Watermark overlay ------------------------------ */
+.watermark-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.watermark-overlay__text {
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  /* Matches the service, which stamps the watermark in mid-grey. */
+  color: #808080;
+  transform-origin: center center;
+  user-select: none;
+}
+
+/* ------------------------------ Crop overlay ------------------------------ */
+/* ImageCropper is reused over the rendered page image; make it fill the box. */
+.pdf-preview__overlay .cropper {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  display: block;
+  border: none;
+  border-radius: 0;
+  pointer-events: auto;
+  background: transparent;
+}
+
+.pdf-preview__overlay .cropper__image {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  object-fit: fill;
+}
+
+.crop-overlay {
+  position: absolute;
+  inset: 0;
+}
+
+/* ------------------------------ Header / footer / Bates ------------------------------ */
+.pdf-text-overlay {
+  position: absolute;
+  inset: 0;
+  font-family: Helvetica, Arial, sans-serif;
+  color: #1a1a1a;
+}
+
+.pdf-text-overlay__line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: clip;
+  line-height: 1.2;
+}
+
+.pdf-stamp-overlay {
+  position: absolute;
+  white-space: nowrap;
+  font-family: Helvetica, Arial, sans-serif;
+  color: #1a1a1a;
+  line-height: 1.2;
+}
+
+.pdf-text-overlay__placeholder {
+  color: var(--color-accent);
+  font-weight: 700;
+}
+
+/* ------------------------------ Page-size overlay ------------------------------ */
+.page-size-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.page-size-overlay__box {
+  position: relative;
+  border: 2px dashed var(--color-primary);
+  background: rgba(11, 110, 79, 0.08);
+  border-radius: 2px;
+}
+
+.page-size-overlay__label {
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--color-primary);
+  color: #fff;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  padding: 1px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.page-size-overlay__note {
+  position: absolute;
+  bottom: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+  font-size: 0.68rem;
+  padding: 1px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+/* ------------------------------ Small screens ------------------------------ */
+@media (max-width: 480px) {
+  .pdf-preview__viewport {
+    min-height: 240px;
+  }
+
+  .pdf-preview__nav-button {
+    min-width: 36px;
+    height: 32px;
+  }
+}
