@@ -289,6 +289,25 @@ commands and a production checklist.
 See [`docs/LOCAL_SETUP.md`](docs/LOCAL_SETUP.md) and
 [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) for details.
 
+## Deployment (free tier)
+
+The lowest-cost way to run this is the frontend on **Cloudflare Pages** and the
+backend on **Render**, with the database off for the first launch:
+
+- **Frontend** — Cloudflare (Pages or a Worker with static assets). Root
+  `frontend`, build `npm run build`, output **`dist`**; set `VITE_API_BASE_URL`
+  (the Render URL) and `VITE_SITE_URL`. Never upload the `frontend/` source
+  folder — only the built `dist/`. `frontend/wrangler.jsonc` configures a Worker
+  (`npm run deploy`), and needs Node.js 22+.
+- **Backend** — Render web service, root `backend`, build
+  `pip install -r requirements.txt`, start
+  `uvicorn app.main:app --host 0.0.0.0 --port $PORT`, health check `/health`.
+  [`render.yaml`](render.yaml) is a Blueprint for this.
+- **Database** — optional. Leave `DB_ENABLED=false`; add Supabase Postgres later.
+
+Step-by-step settings and the environment variables are in
+[`docs/DEPLOYMENT.md` → *Free managed deployment*](docs/DEPLOYMENT.md#free-managed-deployment-cloudflare-pages--render).
+
 ## Testing
 
 The backend suite (**263 tests**) covers the API, file validation, image/PDF

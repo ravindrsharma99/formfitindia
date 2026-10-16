@@ -11,8 +11,12 @@ env/
 
 # Environment
 .env
-.env.local
+.env.*
 !.env.example
+
+# Cloudflare Workers
+.wrangler/
+.dev.vars
 
 # Node
 node_modules/

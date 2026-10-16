@@ -1,0 +1,60 @@
+# Render Blueprint — https://render.com/docs/blueprint-spec
+#
+# One-click deploy of the FormFit India API. In the Render dashboard choose
+# "New > Blueprint", select this repository, and Render reads this file. The
+# same values can be entered by hand via "New > Web Service".
+#
+# Free-plan notes:
+#   * the instance sleeps after ~15 minutes without traffic (the first request
+#     afterwards takes ~30s to wake),
+#   * the filesystem is ephemeral — uploads are processed in memory/temp and
+#     deleted, nothing is persisted, which matches the privacy-first design,
+#   * a single instance means a single app process, so the in-process job worker
+#     and the in-memory rate limiter behave correctly.
+services:
+  - type: web
+    name: formfit-api
+    runtime: python
+    plan: free
+    region: singapore
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      # Same interpreter as development (backend/venv), so the compiled wheels
+      # for Pillow / PyMuPDF install cleanly.
+      - key: PYTHON_VERSION
+        value: "3.12.11"
+      - key: ENVIRONMENT
+        value: production
+      - key: DEBUG
+        value: "false"
+      - key: SECURITY_HEADERS_ENABLED
+        value: "true"
+      # Optional features stay off for the first deploy. Enable them (and a
+      # database) later — see docs/DEPLOYMENT.md.
+      - key: DB_ENABLED
+        value: "false"
+      - key: AI_ENABLED
+        value: "false"
+      - key: SMTP_ENABLED
+        value: "false"
+      # Per-IP in-memory limiter; one free instance == one process.
+      - key: RATE_LIMIT_ENABLED
+        value: "true"
+      # Render prompts for these on first setup (sync: false keeps them out of
+      # version control):
+      #   CORS_ORIGINS      = https://<your-site>.pages.dev,https://formfitindia.in
+      #   TRUSTED_HOSTS     = <your-service>.onrender.com
+      #   FRONTEND_BASE_URL = https://formfitindia.in
+      - key: CORS_ORIGINS
+        sync: false
+      - key: TRUSTED_HOSTS
+        sync: false
+      - key: FRONTEND_BASE_URL
+        sync: false
+      # Generated once and stored by Render; never commit a real secret.
+      - key: AUTH_SECRET_KEY
+        generateValue: true

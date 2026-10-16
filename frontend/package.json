@@ -11,7 +11,8 @@
     "sitemap": "node scripts/generate-sitemap.mjs",
     "prerender": "node scripts/prerender.mjs",
     "verify:seo": "node scripts/verify-seo.mjs",
-    "build:seo": "npm run sitemap && npm run build && npm run prerender && npm run verify:seo"
+    "build:seo": "npm run sitemap && npm run build && npm run prerender && npm run verify:seo",
+    "deploy": "npm run build:seo && npx wrangler deploy"
   },
   "dependencies": {
     "react": "^19.1.0",

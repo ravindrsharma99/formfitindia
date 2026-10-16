@@ -1,0 +1,31 @@
+{
+  // Cloudflare Worker configuration for the FormFit India frontend.
+  //
+  // The frontend is a static, client-rendered SPA. Only the BUILD OUTPUT in
+  // ./dist is uploaded — never the source tree (uploading the source makes the
+  // browser request /src/main.tsx, which it cannot execute: a blank page).
+  //
+  // Deploy:
+  //   cd frontend
+  //   npm run deploy          # npm run build:seo, then wrangler deploy
+  //
+  // wrangler needs Node.js 22+ (`nvm use 22`). Cloudflare's own build
+  // environment already runs a supported Node, so Workers Builds works too.
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "formfitindia",
+  "compatibility_date": "2026-10-16",
+  "assets": {
+    // Relative to this file: upload frontend/dist, not the project source.
+    "directory": "./dist",
+    // The app's canonical/sitemap URLs have no trailing slash (e.g.
+    // /pdf/merge), so serve those directly and redirect /foo/ -> /foo. Without
+    // this, every deep link would 307 to a trailing-slash URL that the
+    // canonicals do not point at.
+    "html_handling": "drop-trailing-slash",
+    // Client-side routing: a navigation to an unknown path gets index.html,
+    // so deep links and refreshes (e.g. /pdf/merge) resolve to the app.
+    // Kept (rather than "404-page") so the Worker still works if it is ever
+    // deployed from a build that has no prerendered 404.html.
+    "not_found_handling": "single-page-application"
+  }
+}

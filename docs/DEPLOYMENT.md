@@ -251,6 +251,13 @@ any static host. Serve it over HTTPS only.
 Because routes are client-side, configure the host to return `index.html` for
 unknown paths:
 
+- **Cloudflare Pages**: nothing to configure. When the build output has **no**
+  top-level `404.html`, Pages treats the project as a SPA and serves `/` for any
+  path that does not match a static asset. Do **not** add a `_redirects`
+  catch-all (`/* /index.html 200`) — Cloudflare applies redirect rules even when
+  a static asset matches, which would shadow the hashed JS/CSS bundles. If you
+  run the pre-render step instead, `dist/404.html` exists and Pages serves it
+  for unknown paths; every real route is still a static file, so routing works.
 - **Netlify**: `redirects` file or `_redirects` with `/*  /index.html  200`.
 - **Vercel**: `vercel.json` rewrite of `/(.*)` to `/`.
 - **Nginx**:
@@ -259,6 +266,200 @@ unknown paths:
     try_files $uri $uri/ /index.html;
   }
   ```
+
+## Free managed deployment (Cloudflare Pages + Render)
+
+The lowest-friction way to get FormFit online for ₹0/month: the static frontend
+on **Cloudflare Pages** (free CDN + HTTPS) and the FastAPI backend on
+**Render**'s free web-service tier. PostgreSQL stays off for the first deploy —
+every image/PDF/Excel/Word tool works with `DB_ENABLED=false`.
+
+> The backend is a **separate origin** from the frontend here (unlike the nginx
+> same-origin setup above), so the client must be told the API URL and the API
+> must allow the frontend origin via CORS.
+
+### 1. Backend on Render
+
+`render.yaml` in the repository root is a [Blueprint ↗](https://render.com/docs/blueprint-spec)
+that describes the service, so you can use **New → Blueprint** and let Render
+read it. Everything below can equally be entered by hand via **New → Web
+Service**.
+
+| Setting | Value |
+| --- | --- |
+| Repository | your `formfitindia` repo |
+| Root Directory | `backend` |
+| Runtime | Python |
+| Build Command | `pip install -r requirements.txt` |
+| Start Command | `uvicorn app.main:app --host 0.0.0.0 --port $PORT` |
+| Health Check Path | `/health` |
+| Plan | Free |
+
+Environment variables (Render → Environment):
+
+```
+PYTHON_VERSION=3.12.11          # same interpreter as local development
+ENVIRONMENT=production          # enables HSTS
+DEBUG=false                     # disables /docs
+SECURITY_HEADERS_ENABLED=true
+DB_ENABLED=false
+AI_ENABLED=false
+SMTP_ENABLED=false
+RATE_LIMIT_ENABLED=true         # single free instance == single process
+CORS_ORIGINS=https://<your-site>.pages.dev,https://formfitindia.in
+TRUSTED_HOSTS=<your-service>.onrender.com
+FRONTEND_BASE_URL=https://formfitindia.in
+AUTH_SECRET_KEY=<paste a long random string>
+```
+
+- `CORS_ORIGINS` is an exact-match allow-list — include the `pages.dev` host and
+  your custom domain (no trailing slash, no wildcards). Cloudflare **preview**
+  deploys get random subdomains and will *not* match, so previews can't call the
+  API; use the production URL for testing tool calls.
+- `TRUSTED_HOSTS` should be the Render hostname (and your API custom domain if
+  you add one). Do not leave it at `*` in production.
+- The free instance **sleeps after ~15 minutes** of inactivity, so the first
+  request after a pause takes ~30s to wake. Its filesystem is **ephemeral**;
+  files are processed in memory/temp and deleted, which matches the
+  privacy-first design.
+- `PYTHON_VERSION` pins the same interpreter (`3.12.11`) used in development, so
+  the compiled wheels for Pillow / PyMuPDF install cleanly.
+
+Confirm the deploy with the health check:
+
+```bash
+curl -fsS https://<your-service>.onrender.com/health
+```
+
+(`/docs` is intentionally disabled in production by `DEBUG=false`.)
+
+### 2. Frontend on Cloudflare Pages
+
+Dashboard → **Workers & Pages → Create → Pages → Connect to Git**, pick the same
+repository, then:
+
+| Setting | Value |
+| --- | --- |
+| Framework preset | Vite |
+| Root directory | `frontend` |
+| Build command | `npm run build` |
+| Build output directory | `dist` |
+
+Environment variables (Settings → Environment variables, for **Production**):
+
+```
+VITE_API_BASE_URL=https://<your-service>.onrender.com
+VITE_SITE_URL=https://formfitindia.in
+```
+
+- `VITE_API_BASE_URL` is read at build time and baked into the bundle — it must
+  be the real Render URL, and you must redeploy after changing it.
+- `VITE_SITE_URL` drives canonical URLs, Open Graph tags and the sitemap origin.
+  Leave it as the default production domain **only if** you are pointing
+  `formfitindia.in` at Cloudflare DNS. If you are launching on the `*.pages.dev`
+  URL first, set `VITE_SITE_URL=https://<your-site>.pages.dev`, change the build
+  command to `npm run sitemap && npm run build` (so `public/sitemap.xml` and
+  `public/robots.txt` are regenerated for that host), and switch it back once
+  the custom domain is live.
+- **No SPA rewrite is needed** — with no `404.html` in the output, Cloudflare
+  Pages serves `index.html` for unknown paths automatically. Do not add a
+  `_redirects` catch-all (see *SPA routing* above).
+
+### 2b. Frontend on Cloudflare Workers (static assets)
+
+Cloudflare is unifying Pages into Workers, and the dashboard now also creates a
+Worker with a `*.workers.dev` URL for static sites. The rules are different from
+Pages, and one mistake produces a **blank page**.
+
+> **Upload the build output, never the source tree.** `frontend/index.html` is a
+> Vite *source* file — it points at `/src/main.tsx`, which a browser cannot
+> execute. Uploading `frontend/` (or the repo root) therefore serves TypeScript
+> sources and renders nothing. Always build first and deploy **`frontend/dist`**.
+
+Configuration lives in [`frontend/wrangler.jsonc`](../frontend/wrangler.jsonc):
+
+```jsonc
+{
+  "name": "formfitindia",
+  "compatibility_date": "2026-10-16",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application"
+  }
+}
+```
+
+- `assets.directory: "./dist"` — only the build output is uploaded.
+- `assets.not_found_handling: "single-page-application"` — a navigation to an
+  unknown path is served `index.html`, so deep links and refreshes work. Without
+  it, `/pdf/merge` returns 404.
+- `name` must match the existing Worker (`formfitindia` here) so a deploy updates
+  it instead of creating a second one.
+
+**Deploy from your machine** (Wrangler needs **Node.js 22+** — `nvm use 22`):
+
+```bash
+cd frontend
+npm run deploy          # = npm run build:seo && npx wrangler deploy
+# or, step by step:
+npm run build           # tsc -b && vite build       →  dist/
+npx wrangler login      # once per machine
+npx wrangler deploy     # uploads ./dist using wrangler.jsonc
+```
+
+**Or let Cloudflare build it** — connect the repository to the Worker
+(**Workers Builds**), then set:
+
+| Setting | Value |
+| --- | --- |
+| Root directory | `frontend` |
+| Build command | `npm run build` |
+| Deploy command | `npx wrangler deploy` |
+| Build variable | `NODE_VERSION=22` |
+| Build variable | `VITE_API_BASE_URL=https://<your-service>.onrender.com` |
+| Build variable | `VITE_SITE_URL=https://formfitindia.in` |
+
+**Or upload manually**: open the Worker → *Upload assets* (or delete the current
+files first) and drag the **contents** of `frontend/dist` — `index.html`,
+`assets/`, `image/`, `pdf/`, … — not the `frontend` folder itself.
+
+After a source-tree upload has happened, redeploying `dist/` overwrites it; the
+old `/src/...`, `/package.json` and `/public/...` paths disappear.
+
+### 3. Pre-rendered SEO (optional upgrade)
+
+`npm run build` ships the client-rendered SPA shell. For fully static,
+crawler-ready HTML on every route, run the pre-render step at build time:
+
+```bash
+npm run build:seo   # sitemap → build → prerender → verify
+```
+
+This needs a headless Chrome. On a Mac, `npm run deploy` picks up the installed
+Google Chrome and pre-renders automatically, so the Worker serves static HTML for
+every route. The **Cloudflare build image has no Chrome**, so a Git-connected
+build skips this step (it warns and continues) unless you pre-render in CI —
+GitHub Actions' `ubuntu-latest` ships Chrome/Chromium — and publish that `dist/`
+with `npx wrangler deploy` (Workers) or
+`npx wrangler pages deploy dist --project-name=<project>` (Pages), storing
+`CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` as repository secrets.
+
+### 4. Post-deploy checklist
+
+- [ ] Homepage and all tool categories load over HTTPS.
+- [ ] Image, PDF, Excel and Word tools process a file and return a download.
+- [ ] A direct deep link (e.g. `/pdf/merge`) works on refresh.
+- [ ] Oversized/invalid uploads are rejected with a clear message.
+- [ ] Canonical/OG tags and `sitemap.xml` show the **live** host.
+- [ ] `/docs` is disabled (`DEBUG=false`) and CORS only allows your origin.
+
+### 5. Enabling the database later (Supabase)
+
+Create a Postgres project on Supabase, then on Render set
+`DB_ENABLED=true` and `DATABASE_URL=<Supabase connection string>` and run
+`alembic upgrade head` (see [`DATABASE.md`](DATABASE.md)). Until then, leave the
+database off — accounts, saved history and background jobs are the only features
+that need it.
 
 ## Containerisation
 

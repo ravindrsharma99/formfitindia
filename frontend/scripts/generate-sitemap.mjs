@@ -1,9 +1,12 @@
-// Generate public/sitemap.xml from the shared route manifest.
+// Generate public/sitemap.xml (and public/robots.txt) from the shared route
+// manifest.
 //
 // Run with `npm run sitemap`; `npm run build:seo` runs it automatically before
-// the production build (the file is copied from public/ into dist/ by Vite).
+// the production build (the files are copied from public/ into dist/ by Vite).
 //
-// Override the origin with VITE_SITE_URL (e.g. for a staging deploy).
+// Override the origin with VITE_SITE_URL (e.g. for a staging deploy). Both
+// files are derived from that same origin so the canonical host, the sitemap
+// and the `Sitemap:` line in robots.txt can never drift apart.
 
 import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -43,3 +46,32 @@ const { xml, count } = buildSitemap();
 writeFileSync(resolve(root, "public/sitemap.xml"), xml, "utf8");
 
 console.log(`Wrote ${count} URLs to public/sitemap.xml (${SITE_URL})`);
+
+/**
+ * robots.txt is generated too, so its `Sitemap:` line always matches
+ * `VITE_SITE_URL`. The API is not content, and the account / one-time flows
+ * add no value in search results, so both are kept out of the index.
+ */
+function buildRobots() {
+  return (
+    `User-agent: *\n` +
+    `Allow: /\n` +
+    `\n` +
+    `# The JSON API is not content — keep crawlers out of it.\n` +
+    `Disallow: /api/\n` +
+    `\n` +
+    `# Auth, account and one-time flows add no value in search results.\n` +
+    `Disallow: /login\n` +
+    `Disallow: /register\n` +
+    `Disallow: /forgot-password\n` +
+    `Disallow: /reset-password\n` +
+    `Disallow: /profile\n` +
+    `Disallow: /history\n` +
+    `Disallow: /jobs\n` +
+    `\n` +
+    `Sitemap: ${SITE_URL}/sitemap.xml\n`
+  );
+}
+
+writeFileSync(resolve(root, "public/robots.txt"), buildRobots(), "utf8");
+console.log(`Wrote public/robots.txt (Sitemap: ${SITE_URL}/sitemap.xml)`);
