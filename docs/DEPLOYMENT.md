@@ -112,6 +112,54 @@ Important production notes:
 - Point `TMPDIR` at a fast local (ideally tmpfs) volume for processing.
 - A supervisor (systemd/systemd) or container runtime should restart on failure.
 
+### Email delivery (SMTP) — Brevo recipe
+
+Email is optional and off by default (`SMTP_ENABLED=false`). It powers the
+password-reset flow, the email-a-document tool and the sign-up confirmation
+link. A free [Brevo](https://www.brevo.com/) account (300 messages/day) works
+well for a small Indian deployment:
+
+1. In Brevo, go to **Senders, Domains & Dedicated IPs → Senders** and add the
+   `From` address you intend to use (e.g. `no-reply@formfitindia.in`). Confirm
+   the verification email Brevo sends — an unverified sender is rejected at
+   send time. Using your own domain also means adding the DKIM/SPF records Brevo
+   shows you; a plain Gmail sender works without DNS changes.
+2. Go to **SMTP & API → SMTP** and copy the *SMTP server*, *port*, *login* and
+   *SMTP key* (Brevo calls the password the "master password" / SMTP key).
+3. Set these on the API:
+
+```
+SMTP_ENABLED=true
+SMTP_HOST=smtp-relay.brevo.com
+SMTP_PORT=587
+SMTP_USERNAME=<the SMTP login Brevo shows, e.g. 91a2b3c4@smtp-brevo.com>
+SMTP_PASSWORD=<the SMTP key>
+SMTP_FROM=FormFit India <no-reply@formfitindia.in>
+SMTP_USE_TLS=true
+FRONTEND_BASE_URL=https://formfitindia.in      # links in the emails point here
+EMAIL_VERIFICATION_EXPIRE_MINUTES=1440         # confirmation link TTL (24h)
+EMAIL_VERIFICATION_REQUIRED=false              # see below
+```
+
+Two behaviours worth knowing:
+
+- **Delivery is best-effort.** Sign-up, login and password reset never fail
+  because mail is down; the confirmation step simply reports that the message
+  could not be sent (and, with `DEBUG=true`, logs the link instead).
+- **`EMAIL_VERIFICATION_REQUIRED=true` blocks sign-in until the address is
+  confirmed** — but *only while SMTP is actually configured*, so a wedged mail
+  server can never lock the whole user base out. Before enabling it on an
+  existing deployment, grandfather the accounts that predate the feature:
+
+  ```sql
+  UPDATE users SET email_verified = true
+   WHERE email_verified = false
+     AND created_at < TIMESTAMPTZ '2026-10-16 16:04:21+00';  -- f0f0aac4a9d6
+  ```
+
+  There is no in-app escape hatch once enforced: to let everyone back in,
+  unset the flag and restart.
+
 ### Security headers & HSTS
 
 When `SECURITY_HEADERS_ENABLED=true` (the default) every response carries:
