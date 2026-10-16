@@ -233,8 +233,8 @@ server {
 ```bash
 cd frontend
 npm ci
-# Point the app at your deployed API
-echo "VITE_API_BASE_URL=https://api.yourdomain.com" > .env.production
+# VITE_API_BASE_URL is usually NOT needed — the Worker proxies /api to the
+# backend (see "API calls & CORS"). Set it only for a host that does not proxy.
 npm run build      # type-check + bundle, output in dist/
 npm run sitemap    # regenerate sitemap.xml into public/ (and dist/ after rebuild)
 ```
@@ -266,6 +266,42 @@ unknown paths:
     try_files $uri $uri/ /index.html;
   }
   ```
+
+### API calls & CORS
+
+The app requests `/api/v1/...` **relative to its own origin**, so whatever hosts
+the frontend must forward those paths to FastAPI:
+
+| Hosting | How `/api` reaches FastAPI |
+| --- | --- |
+| Cloudflare Worker (this repo) | `frontend/worker/index.ts` reverse-proxies `/api/*` to `vars.API_ORIGIN`. Same-origin ⇒ **no CORS configuration at all**. |
+| Vite dev server | `vite.config.ts` proxies `/api` to `http://127.0.0.1:8000`. |
+| Netlify / Vercel / Nginx | Add a rewrite (`location /api/ { proxy_pass http://127.0.0.1:8000; }` on Nginx), **or** set `VITE_API_BASE_URL` to the API origin and list the frontend origin in the backend's `CORS_ORIGINS`. |
+
+Because the Worker proxies, `VITE_API_BASE_URL` stays unset for this deployment
+and the site keeps working when the Worker is reached by a different hostname
+(`*.workers.dev` today, a custom domain later).
+
+### Worker API proxy
+
+`frontend/worker/index.ts` is deployed alongside the assets. `wrangler.jsonc`
+sets `assets.run_worker_first: ["/api/*"]`, so:
+
+- `/api/*` → the Worker forwards path, query, method, headers and body to
+  `vars.API_ORIGIN` and streams the response back (the Worker's own `Host` is
+  dropped, since the backend validates it with TrustedHost);
+- everything else → served straight from `dist/`, with the same
+  `html_handling` / SPA fallback as before.
+
+Retarget the backend by editing `vars.API_ORIGIN`, or per deploy:
+
+```bash
+npx wrangler deploy --var API_ORIGIN:https://my-api.example.com
+```
+
+If the API is asleep (free Render plan) the proxy returns `502` with a JSON
+`detail` the UI renders instead of a network error; a cold start can take ~1
+minute.
 
 ## Free managed deployment (Cloudflare Pages + Render)
 
@@ -381,18 +417,28 @@ Configuration lives in [`frontend/wrangler.jsonc`](../frontend/wrangler.jsonc):
 ```jsonc
 {
   "name": "formfitindia",
+  "main": "worker/index.ts",          // /api/* ──▶ FastAPI proxy
   "compatibility_date": "2026-10-16",
   "assets": {
     "directory": "./dist",
-    "not_found_handling": "single-page-application"
-  }
+    "html_handling": "drop-trailing-slash",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]     // only API paths reach the Worker
+  },
+  "vars": { "API_ORIGIN": "https://formfitindia.onrender.com" }
 }
 ```
 
 - `assets.directory: "./dist"` — only the build output is uploaded.
+- `assets.html_handling: "drop-trailing-slash"` — serves `/pdf/merge` at that
+  exact URL instead of redirecting to `/pdf/merge/`, matching the canonical tags
+  and sitemap. The default (`auto-trailing-slash`) adds the slash and would make
+  every canonical URL a redirect.
 - `assets.not_found_handling: "single-page-application"` — a navigation to an
   unknown path is served `index.html`, so deep links and refreshes work. Without
   it, `/pdf/merge` returns 404.
+- `main` + `assets.run_worker_first: ["/api/*"]` — API requests are proxied to
+  the backend; every other path is untouched by the Worker.
 - `name` must match the existing Worker (`formfitindia` here) so a deploy updates
   it instead of creating a second one.
 
@@ -416,12 +462,19 @@ npx wrangler deploy     # uploads ./dist using wrangler.jsonc
 | Build command | `npm run build` |
 | Deploy command | `npx wrangler deploy` |
 | Build variable | `NODE_VERSION=22` |
-| Build variable | `VITE_API_BASE_URL=https://<your-service>.onrender.com` |
 | Build variable | `VITE_SITE_URL=https://formfitindia.in` |
+| Build variable | `VITE_API_BASE_URL=https://<your-service>.onrender.com` — only if you are *not* using the Worker proxy |
 
 **Or upload manually**: open the Worker → *Upload assets* (or delete the current
 files first) and drag the **contents** of `frontend/dist` — `index.html`,
 `assets/`, `image/`, `pdf/`, … — not the `frontend` folder itself.
+
+> ⚠️ **Prefer `npm run deploy` (or the GitHub Action).** A manual asset upload
+> replaces the whole Worker version, so the `main` script — the `/api/*` proxy —
+> is dropped with it, and every file tool breaks. Likewise, do **not** use the
+> dashboard's *Rollback*: rolling back to an earlier version restores whatever
+> that version contained (an early one served the TypeScript source, which
+> renders as a **blank page**). Roll *forward* by deploying the current code.
 
 After a source-tree upload has happened, redeploying `dist/` overwrites it; the
 old `/src/...`, `/package.json` and `/public/...` paths disappear.
@@ -464,11 +517,11 @@ rather than silently shipping an un-pre-rendered site.
 2. GitHub repo → **Settings → Secrets and variables → Actions** →
    *New repository secret* → name `CLOUDFLARE_API_TOKEN`, paste the token.
 3. *(optional)* Add these **Variables** (same screen, *Variables* tab):
-   - `VITE_API_BASE_URL` — the Render origin, e.g.
-     `https://formfit-api.onrender.com` (until this is set, the deployed app
-     calls `/api/...` on the Worker itself and file tools fail).
    - `VITE_SITE_URL` — the canonical origin if it differs from the repo default
      `https://formfitindia.in`.
+   - `VITE_API_BASE_URL` — **not needed** here: the deployed Worker proxies
+     `/api/*` to the backend, so the app uses same-origin calls. Set it only if
+     you deliberately bypass the proxy.
    - `CLOUDFLARE_ACCOUNT_ID` — only if you move to a different account.
 
 Until the secret exists the workflow still runs, builds successfully, and emits

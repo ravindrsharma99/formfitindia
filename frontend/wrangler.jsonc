@@ -1,9 +1,15 @@
 {
   // Cloudflare Worker configuration for the FormFit India frontend.
   //
-  // The frontend is a static, client-rendered SPA. Only the BUILD OUTPUT in
-  // ./dist is uploaded — never the source tree (uploading the source makes the
-  // browser request /src/main.tsx, which it cannot execute: a blank page).
+  // Two things are deployed together:
+  //   1. the BUILD OUTPUT in ./dist, served as static assets, and
+  //   2. worker/index.ts, which reverse-proxies /api/* to the FastAPI backend
+  //      (vars.API_ORIGIN, below) so the browser only ever talks to its own
+  //      origin — no CORS allow-list to maintain.
+  //
+  // Only ./dist is uploaded as assets — never the source tree (uploading the
+  // source made browsers request /src/main.tsx, which they cannot run, so the
+  // page rendered blank).
   //
   // Deploy:
   //   cd frontend
@@ -13,6 +19,7 @@
   // environment already runs a supported Node, so Workers Builds works too.
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "formfitindia",
+  "main": "worker/index.ts",
   "compatibility_date": "2026-10-16",
   "assets": {
     // Relative to this file: upload frontend/dist, not the project source.
@@ -26,6 +33,13 @@
     // so deep links and refreshes (e.g. /pdf/merge) resolve to the app.
     // Kept (rather than "404-page") so the Worker still works if it is ever
     // deployed from a build that has no prerendered 404.html.
-    "not_found_handling": "single-page-application"
+    "not_found_handling": "single-page-application",
+    // Send API traffic to worker/index.ts before the asset router sees it;
+    // every other path still goes straight to the assets binding.
+    "run_worker_first": ["/api/*"]
+  },
+  "vars": {
+    // FastAPI backend (Render). Change here if the service is renamed.
+    "API_ORIGIN": "https://formfitindia.onrender.com"
   }
 }

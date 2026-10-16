@@ -294,15 +294,16 @@ See [`docs/LOCAL_SETUP.md`](docs/LOCAL_SETUP.md) and
 The lowest-cost way to run this is the frontend on **Cloudflare Pages** and the
 backend on **Render**, with the database off for the first launch:
 
-- **Frontend** — Cloudflare (Pages or a Worker with static assets). Root
-  `frontend`, build `npm run build`, output **`dist`**; set `VITE_API_BASE_URL`
-  (the Render URL) and `VITE_SITE_URL`. Never upload the `frontend/` source
-  folder — only the built `dist/`. `frontend/wrangler.jsonc` configures a Worker
-  (`npm run deploy`), and needs Node.js 22+.
+- **Frontend** — Cloudflare (Pages, or the Worker with static assets that
+  `frontend/wrangler.jsonc` defines). Never upload the `frontend/` source folder
+  — only the built `dist/`. `npm run deploy` builds with pre-rendering and
+  uploads `dist/` plus `worker/index.ts`, which proxies `/api/*` to the backend
+  (`vars.API_ORIGIN`) so there is no CORS to configure; it needs Node.js 22+.
 - **Backend** — Render web service, root `backend`, build
   `pip install -r requirements.txt`, start
   `uvicorn app.main:app --host 0.0.0.0 --port $PORT`, health check `/health`.
-  [`render.yaml`](render.yaml) is a Blueprint for this.
+  [`render.yaml`](render.yaml) is a Blueprint for this. The Worker reaches it
+  server-side, so `CORS_ORIGINS` does not need the frontend origin.
 - **Database** — optional. Leave `DB_ENABLED=false`; add Supabase Postgres later.
 - **Auto-deploy** — pushes to `main` that touch `frontend/**` build with
   pre-rendering and publish to Cloudflare Workers via
