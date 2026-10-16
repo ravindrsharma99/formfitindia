@@ -113,3 +113,20 @@ def build_reset_email(reset_url: str) -> tuple[str, str]:
         "— FormFit India"
     )
     return subject, body
+
+
+def build_verification_email(verify_url: str) -> tuple[str, str]:
+    """Return the (subject, body) for an email-verification message."""
+    subject = "Confirm your FormFit India email address"
+    minutes = settings.email_verification_expire_minutes
+    window = f"{minutes // 60} hours" if minutes >= 120 else f"{minutes} minutes"
+    body = (
+        "Thanks for creating a FormFit India account.\n\n"
+        f"Confirm this email address here (link expires in {window}):\n"
+        f"{verify_url}\n\n"
+        "Until you confirm it, we can't email you about password resets, so it "
+        "is worth doing now. You can also ignore this message — your account "
+        "already works without it.\n\n"
+        "— FormFit India"
+    )
+    return subject, body

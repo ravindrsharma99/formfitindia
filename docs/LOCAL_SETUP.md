@@ -169,8 +169,9 @@ production checklist.
 
 ## 4. Email (optional)
 
-Email powers the **forgot-password** flow and the **email-a-document** tool. It
-is entirely optional — every other feature works without it.
+Email powers the **sign-up confirmation** step, the **forgot-password** flow and
+the **email-a-document** tool. It is entirely optional — every other feature
+works without it, and sign-up succeeds whether or not mail is configured.
 
 To enable it, set the `SMTP_*` variables in `backend/.env`:
 
@@ -184,6 +185,11 @@ SMTP_FROM=FormFit India <no-reply@example.com>
 SMTP_USE_TLS=true
 FRONTEND_BASE_URL=http://localhost:5173
 ```
+
+Sign-up, reset and confirmation links are built from `FRONTEND_BASE_URL`, so set
+it to the origin users actually visit (it is `http://localhost:5173` in dev).
+`EMAIL_VERIFICATION_REQUIRED=true` additionally requires a confirmed email to
+sign in — but only when SMTP is configured, so it can never lock you out locally.
 
 While email is **not** configured (`SMTP_ENABLED=false`), the backend logs the
 reset link to the console and, when `DEBUG=true`, also returns it in the

@@ -5,6 +5,7 @@ import { FieldError } from "../../components/ui/FieldError";
 import { useAuth } from "../../hooks/useAuth";
 import { useSeo } from "../../hooks/useSeo";
 import { useToast } from "../../hooks/useToast";
+import type { RegisterResponse } from "../../types/auth";
 import { ApiError } from "../../utils/api";
 import { cx } from "../../utils/cx";
 import { emailField, matches, maxLength, passwordField, required } from "../../utils/validation";
@@ -30,6 +31,7 @@ export function AuthPage({ mode }: AuthPageProps) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [registered, setRegistered] = useState<RegisterResponse | null>(null);
 
   useSeo({
     title: isRegister ? "Create an account" : "Sign in",
@@ -62,18 +64,76 @@ export function AuthPage({ mode }: AuthPageProps) {
     setBusy(true);
     try {
       if (isRegister) {
-        await register(email, password, displayName);
+        const res = await register(email, password, displayName);
         notify("Account created. Welcome to FormFit India!", { tone: "success" });
+        // Stay on the page so the confirmation step is not missed; the user is
+        // already signed in and continues with one click.
+        setRegistered(res);
       } else {
         await login(email, password);
         notify("Signed in successfully.", { tone: "success" });
+        navigate(redirectTo, { replace: true });
       }
-      navigate(redirectTo, { replace: true });
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Something went wrong. Please try again.");
     } finally {
       setBusy(false);
     }
+  }
+
+  if (isRegister && registered) {
+    return (
+      <div className="page container" style={{ maxWidth: 460 }}>
+        <h1>Confirm your email</h1>
+        <p className="hero__subtitle" style={{ fontSize: "1rem" }}>
+          Your account is ready. We sent a confirmation link to{" "}
+          <strong>{registered.user.email}</strong>.
+        </p>
+
+        {registered.email_verification_sent ? (
+          <div className="status status--success" role="status">
+            <span aria-hidden="true">📧</span>
+            <span>
+              Open the email and follow the link to confirm your address. Check
+              your spam folder if it has not arrived within a few minutes.
+            </span>
+          </div>
+        ) : (
+          <div className="status status--info" role="status">
+            <span aria-hidden="true">ℹ️</span>
+            <span>
+              We couldn&apos;t send the confirmation email right now. Your account
+              works regardless — you can resend the link later from your profile.
+            </span>
+          </div>
+        )}
+
+        {registered.dev_token && (
+          <p>
+            Email is disabled in this environment.{" "}
+            <Link to={`/verify-email?token=${registered.dev_token}`}>
+              Confirm this account now
+            </Link>
+            .
+          </p>
+        )}
+
+        <p style={{ color: "var(--color-text-muted, #555)" }}>
+          Confirming is optional. It just lets us email you about password resets
+          later.
+        </p>
+
+        <div className="btn-row">
+          <button
+            type="button"
+            className="btn btn--primary"
+            onClick={() => navigate(redirectTo, { replace: true })}
+          >
+            Continue to your account
+          </button>
+        </div>
+      </div>
+    );
   }
 
   return (

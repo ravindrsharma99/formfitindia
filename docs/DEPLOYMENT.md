@@ -73,7 +73,8 @@ AI_API_KEY=
 AI_BASE_URL=https://api.openai.com/v1
 AI_MODEL=gpt-4o-mini
 
-# Email / SMTP (optional — enables password-reset emails and email-a-document)
+# Email / SMTP (optional — enables password-reset and email-confirmation mail,
+# plus the email-a-document tool)
 SMTP_ENABLED=false
 SMTP_HOST=
 SMTP_PORT=587
@@ -82,6 +83,10 @@ SMTP_PASSWORD=
 SMTP_FROM=FormFit India <no-reply@yourdomain.com>
 SMTP_USE_TLS=true
 PASSWORD_RESET_EXPIRE_MINUTES=30
+# Email confirmation: links stay valid for this long, and (only when SMTP works)
+# EMAIL_VERIFICATION_REQUIRED can make a confirmed address mandatory to sign in.
+EMAIL_VERIFICATION_EXPIRE_MINUTES=1440
+EMAIL_VERIFICATION_REQUIRED=false
 FRONTEND_BASE_URL=https://yourdomain.com
 ```
 
@@ -346,6 +351,10 @@ CORS_ORIGINS=https://<your-site>.pages.dev,https://formfitindia.in
 TRUSTED_HOSTS=<your-service>.onrender.com
 FRONTEND_BASE_URL=https://formfitindia.in
 AUTH_SECRET_KEY=<paste a long random string>
+# Optional sign-up email confirmation. Links are always issued; they only *gate*
+# sign-in when this is true AND SMTP is actually configured.
+EMAIL_VERIFICATION_REQUIRED=false
+EMAIL_VERIFICATION_EXPIRE_MINUTES=1440
 ```
 
 - `CORS_ORIGINS` is an exact-match allow-list — include the `pages.dev` host and
@@ -593,7 +602,9 @@ when you want sign-in or opt-in history.
    Supabase tells you to ship in front-end code, can read **and write** every
    table, including `users.password_hash` and the account-takeover tokens in
    `password_reset_tokens`. The migration enables RLS and revokes both roles
-   (plus the matching default privileges, so future tables stay closed). This
+   (plus the matching default privileges, so future tables stay closed — the
+   later `email_verification_tokens` table is born without public grants and gets
+   RLS enabled by its own migration). This
    API talks to Postgres directly as the table owner, and the owner bypasses
    RLS, so nothing about the application changes. `service_role` keeps its
    grants by design — it is a server-side credential, so rotate it if it leaks

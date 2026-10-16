@@ -37,7 +37,8 @@ function formatMemberSince(value: string): string {
 }
 
 export function Profile() {
-  const { user, loading, updateProfile, changePassword, setSaveHistory } = useAuth();
+  const { user, loading, updateProfile, changePassword, setSaveHistory, resendVerification } =
+    useAuth();
   const { notify } = useToast();
 
   useSeo({
@@ -64,6 +65,12 @@ export function Profile() {
   const [passwordSubmitted, setPasswordSubmitted] = useState(false);
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const [passwordBusy, setPasswordBusy] = useState(false);
+
+  // Email confirmation (optional — see docs/DEPLOYMENT.md).
+  const [resendBusy, setResendBusy] = useState(false);
+  const [resendNotice, setResendNotice] = useState<string | null>(null);
+  const [resendError, setResendError] = useState<string | null>(null);
+  const [resendDevToken, setResendDevToken] = useState<string | null>(null);
 
   // Keep the editable name in sync when the signed-in user changes or reloads.
   useEffect(() => {
@@ -166,6 +173,27 @@ export function Profile() {
     }
   }
 
+  async function handleResendVerification() {
+    setResendBusy(true);
+    setResendNotice(null);
+    setResendError(null);
+    setResendDevToken(null);
+    try {
+      const res = await resendVerification();
+      setResendNotice(res.message);
+      setResendDevToken(res.dev_token ?? null);
+      if (res.delivered) {
+        notify("Confirmation email sent.", { tone: "success" });
+      }
+    } catch (err) {
+      setResendError(
+        err instanceof ApiError ? err.message : "Could not send the confirmation email.",
+      );
+    } finally {
+      setResendBusy(false);
+    }
+  }
+
   if (loading) {
     return (
       <div className="page container profile-page">
@@ -222,6 +250,51 @@ export function Profile() {
             <span>#{user.id}</span>
           </p>
         </div>
+      </section>
+
+      <section className="info-card profile-section" aria-labelledby="profile-email-heading">
+        <h2 id="profile-email-heading" style={{ fontSize: "1.1rem" }}>
+          Email address
+        </h2>
+        {user.email_verified ? (
+          <div className="status status--success" role="status">
+            <span aria-hidden="true">✅</span>
+            <span>{user.email} is confirmed.</span>
+          </div>
+        ) : (
+          <>
+            <div className="status status--info" role="status">
+              <span aria-hidden="true">ℹ️</span>
+              <span>
+                {user.email} is not confirmed yet. Confirming lets us email you
+                about password resets.
+              </span>
+            </div>
+            <div className="btn-row">
+              <button
+                type="button"
+                className="btn btn--ghost"
+                onClick={handleResendVerification}
+                disabled={resendBusy}
+              >
+                {resendBusy ? "Sending…" : "Resend confirmation email"}
+              </button>
+            </div>
+            {resendNotice && <p className="field__help">{resendNotice}</p>}
+            {resendDevToken && (
+              <p className="field__help">
+                Email is disabled in this environment.{" "}
+                <Link to={`/verify-email?token=${resendDevToken}`}>Confirm now</Link>.
+              </p>
+            )}
+            {resendError && (
+              <div className="status status--error" role="alert">
+                <span aria-hidden="true">⚠️</span>
+                <span>{resendError}</span>
+              </div>
+            )}
+          </>
+        )}
       </section>
 
       <section className="info-card profile-section" aria-labelledby="profile-name-heading">

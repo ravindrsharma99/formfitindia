@@ -97,6 +97,12 @@ class Settings(BaseSettings):
     smtp_use_tls: bool = True
     # How long a password-reset link stays valid.
     password_reset_expire_minutes: int = 30
+    # How long an email-verification link stays valid.
+    email_verification_expire_minutes: int = 60 * 24
+    # When true *and* SMTP is configured, signing in requires a verified email.
+    # Off by default so the app keeps working without SMTP (the site must never
+    # lock accounts out just because mail delivery is unavailable).
+    email_verification_required: bool = False
     # Base URL used to build links in outgoing emails.
     frontend_base_url: str = "http://localhost:5173"
 

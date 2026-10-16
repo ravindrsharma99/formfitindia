@@ -15,6 +15,7 @@ from app.core.config import settings
 from app.core.deps import get_current_user, require_session
 from app.core.exceptions import AppError, AuthError, ConflictError, ValidationError
 from app.core.security import create_access_token, hash_password, verify_password
+from app.models.email_verification import EmailVerificationToken
 from app.models.password_reset import PasswordResetToken
 from app.models.user import User
 from app.schemas.auth import (
@@ -24,10 +25,14 @@ from app.schemas.auth import (
     LoginRequest,
     MessageResponse,
     RegisterRequest,
+    RegisterResponse,
     ResetPasswordRequest,
+    ResendVerificationResponse,
     TokenResponse,
     UpdateProfileRequest,
     UserPublic,
+    VerifyEmailRequest,
+    VerifyEmailResponse,
 )
 from app.services import email_service
 
@@ -41,10 +46,66 @@ _RESET_MESSAGE = (
 )
 
 
-@router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
+def _hash_token(token: str) -> str:
+    """Tokens are stored hashed, so a database leak cannot be replayed."""
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def _dev_token(token: str, delivered: bool) -> str | None:
+    """Hand back the raw token only in local development without working mail."""
+    return token if (settings.debug and not delivered) else None
+
+
+def _issue_email_verification(user: User, db: Session) -> str:
+    """Create a fresh verification token, invalidating any still outstanding."""
+    stale = db.execute(
+        select(EmailVerificationToken).where(
+            EmailVerificationToken.user_id == user.id,
+            EmailVerificationToken.used.is_(False),
+        )
+    ).scalars().all()
+    for record in stale:
+        record.used = True
+
+    token = secrets.token_urlsafe(32)
+    db.add(
+        EmailVerificationToken(
+            user_id=user.id,
+            token_hash=_hash_token(token),
+            expires_at=datetime.now(timezone.utc)
+            + timedelta(minutes=settings.email_verification_expire_minutes),
+        )
+    )
+    db.commit()
+    return token
+
+
+async def _send_verification_email(user: User, token: str) -> bool:
+    """Deliver the verification link. Never raises: sign-up must not depend on it."""
+    verify_url = f"{settings.frontend_base_url}/verify-email?token={token}"
+    subject, body = email_service.build_verification_email(verify_url)
+    if not email_service.is_configured():
+        logger.info("Email verification link for %s: %s", user.email, verify_url)
+        return False
+    try:
+        await email_service.send_email(user.email, subject, body)
+        return True
+    except AppError as exc:
+        logger.warning("Verification email to %s failed: %s", user.email, exc.message)
+        return False
+
+
+@router.post(
+    "/register", response_model=RegisterResponse, status_code=status.HTTP_201_CREATED
+)
 async def register(
     payload: RegisterRequest, db: Session = Depends(require_session)
-) -> TokenResponse:
+) -> RegisterResponse:
+    """Create an account and email a verification link.
+
+    Sign-up always succeeds: the verification message is best-effort, so a
+    missing or broken SMTP setup can never block registration.
+    """
     existing = db.execute(
         select(User).where(User.email == payload.email)
     ).scalar_one_or_none()
@@ -56,6 +117,7 @@ async def register(
         password_hash=hash_password(payload.password),
         display_name=(payload.display_name or "").strip() or None,
         save_history=False,
+        email_verified=False,
     )
     db.add(user)
     try:
@@ -65,8 +127,16 @@ async def register(
         raise ConflictError("An account with this email already exists.") from exc
     db.refresh(user)
 
+    verification_token = _issue_email_verification(user, db)
+    sent = await _send_verification_email(user, verification_token)
+
     token = create_access_token(user.id)
-    return TokenResponse(access_token=token, user=UserPublic.model_validate(user))
+    return RegisterResponse(
+        access_token=token,
+        user=UserPublic.model_validate(user),
+        email_verification_sent=sent,
+        dev_token=_dev_token(verification_token, sent),
+    )
 
 
 @router.post("/login", response_model=TokenResponse)
@@ -76,9 +146,86 @@ async def login(payload: LoginRequest, db: Session = Depends(require_session)) -
         raise AuthError("Incorrect email or password.")
     if not user.is_active:
         raise AuthError("This account is disabled.")
+    # Only enforce verification when mail actually works, so a broken SMTP setup
+    # can never lock everybody out of their account.
+    if (
+        settings.email_verification_required
+        and email_service.is_configured()
+        and not user.email_verified
+    ):
+        raise AuthError(
+            "Please confirm your email address first — open the verification "
+            "link we emailed you, or resend it from your profile."
+        )
 
     token = create_access_token(user.id)
     return TokenResponse(access_token=token, user=UserPublic.model_validate(user))
+
+
+@router.post("/verify-email", response_model=VerifyEmailResponse)
+async def verify_email(
+    payload: VerifyEmailRequest, db: Session = Depends(require_session)
+) -> VerifyEmailResponse:
+    """Redeem an email-verification link. Needs no session: the link is the proof."""
+    record = db.execute(
+        select(EmailVerificationToken).where(
+            EmailVerificationToken.token_hash == _hash_token(payload.token)
+        )
+    ).scalar_one_or_none()
+    if record is None:
+        raise ValidationError("This verification link is invalid or has expired.")
+
+    user = db.get(User, record.user_id)
+    if user is None:
+        raise ValidationError("This verification link is invalid or has expired.")
+
+    # Idempotent: mail clients pre-fetch links and people double-click, so
+    # confirming an already-confirmed address is a success, not an error.
+    if user.email_verified:
+        return VerifyEmailResponse(
+            message="This email address is already confirmed.",
+            email=user.email,
+            email_verified=True,
+        )
+
+    if record.used or _as_aware(record.expires_at) < datetime.now(timezone.utc):
+        raise ValidationError("This verification link is invalid or has expired.")
+
+    user.email_verified = True
+    record.used = True
+    db.add(user)
+    db.add(record)
+    db.commit()
+
+    return VerifyEmailResponse(
+        message="Thanks — your email address is confirmed.",
+        email=user.email,
+        email_verified=True,
+    )
+
+
+@router.post("/resend-verification", response_model=ResendVerificationResponse)
+async def resend_verification(
+    user: User = Depends(get_current_user),
+    db: Session = Depends(require_session),
+) -> ResendVerificationResponse:
+    """Email a fresh verification link to the signed-in user."""
+    if user.email_verified:
+        return ResendVerificationResponse(
+            message="Your email address is already confirmed.", delivered=False
+        )
+
+    token = _issue_email_verification(user, db)
+    delivered = await _send_verification_email(user, token)
+    return ResendVerificationResponse(
+        message=(
+            "We've sent a fresh confirmation link to your inbox."
+            if delivered
+            else "We couldn't send the confirmation email right now. Please try again later."
+        ),
+        delivered=delivered,
+        dev_token=_dev_token(token, delivered),
+    )
 
 
 @router.get("/me", response_model=UserPublic)
@@ -142,7 +289,7 @@ async def forgot_password(
 
     if user is not None and user.is_active:
         token = secrets.token_urlsafe(32)
-        token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+        token_hash = _hash_token(token)
         expires_at = datetime.now(timezone.utc) + timedelta(
             minutes=settings.password_reset_expire_minutes
         )
@@ -175,7 +322,7 @@ async def forgot_password(
 async def reset_password(
     payload: ResetPasswordRequest, db: Session = Depends(require_session)
 ) -> MessageResponse:
-    token_hash = hashlib.sha256(payload.token.encode("utf-8")).hexdigest()
+    token_hash = _hash_token(payload.token)
     record = db.execute(
         select(PasswordResetToken).where(
             PasswordResetToken.token_hash == token_hash,

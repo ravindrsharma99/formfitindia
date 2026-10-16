@@ -32,7 +32,14 @@ _init_failed = False
 
 def _import_models() -> None:
     """Import models so they register on ``Base.metadata``."""
-    from app.models import history, job, password_reset, usage, user  # noqa: F401
+    from app.models import (  # noqa: F401
+        email_verification,
+        history,
+        job,
+        password_reset,
+        usage,
+        user,
+    )
 
 
 def build_engine(url: str | None = None):

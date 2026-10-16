@@ -46,6 +46,10 @@ def test_alembic_upgrade_accepts_url_encoded_password(monkeypatch):
     assert "CREATE TABLE users" in sql
     # Proof it walked the whole chain, not just the first revision.
     assert "password_reset_tokens" in sql
+    assert "email_verification_tokens" in sql
+    # The RLS hardening is static SQL, so it is emitted offline too -- a DO block
+    # that queried for role existence would not survive `upgrade --sql`.
+    assert "ENABLE ROW LEVEL SECURITY" in sql
 
 
 def test_alembic_config_round_trip_preserves_the_dsn():

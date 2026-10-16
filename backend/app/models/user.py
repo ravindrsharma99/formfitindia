@@ -22,6 +22,10 @@ class User(Base):
     display_name: Mapped[str | None] = mapped_column(String(120), nullable=True)
     # Opt-in: only these users get their outputs kept (briefly) for re-download.
     save_history: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    # Set once the user follows the link in their verification email. Signing in
+    # does not require it by default (the site has to keep working without SMTP);
+    # set EMAIL_VERIFICATION_REQUIRED to make it mandatory.
+    email_verified: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, nullable=False

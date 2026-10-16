@@ -35,14 +35,20 @@ key, SMTP) is absent.
 - Email/password accounts (bcrypt), JWT access tokens (`python-jose`).
 - Optional DB (PostgreSQL in prod; SQLite supported for dev/tests).
 - Models: `User`, `ProcessingRecord` (history), `ToolUsage` (analytics),
-  `PasswordResetToken`, `Job`.
-- Endpoints: `POST /auth/register`, `POST /auth/login`, `GET /auth/me`,
+  `PasswordResetToken`, `EmailVerificationToken`, `Job`.
+- Endpoints: `POST /auth/register` (also emails a confirmation link),
+  `POST /auth/login`, `POST /auth/verify-email`,
+  `POST /auth/resend-verification`, `GET /auth/me`,
   `PATCH /auth/me` (display name / history opt-in),
   `POST /auth/change-password`, `GET /history`, `POST /history`,
   `GET /history/{id}/download`, `DELETE /history/{id}`,
   `GET /history/analytics`.
-- UI: `/login`, `/register`, `/history`, and `/profile` — view your details,
-  edit your display name and change your password.
+- UI: `/login`, `/register`, `/verify-email`, `/history`, and `/profile` — view
+  your details, confirm your email, edit your display name and change your
+  password.
+- Sign-up always succeeds: a confirmation email is sent when SMTP is configured
+  and skipped (or logged, in `DEBUG`) when it is not. Confirming is optional
+  unless `EMAIL_VERIFICATION_REQUIRED=true` *and* SMTP works.
 - Saved history is opt-in per user; outputs are kept for a configurable TTL.
 
 ### 2. The tool pack
@@ -120,13 +126,17 @@ route.
   Caption / Classify fall back to local heuristics; Translate returns `503` when
   AI is disabled.
 
-### 8. Email + password reset
+### 8. Email, sign-up confirmation + password reset
 
 - `app/services/email_service.py` — SMTP sender (stdlib `smtplib`), clear `503`
   when `SMTP_ENABLED` is false, dev-mode logging of the message.
 - `POST /auth/forgot-password` — always returns a generic message; sends a link
   or (when `DEBUG=true` without SMTP) returns a `dev_token`.
 - `POST /auth/reset-password` — redeems a single-use, time-limited hashed token.
+- `POST /auth/verify-email` — redeems a sign-up confirmation link (idempotent);
+  `POST /auth/resend-verification` issues a fresh one to the signed-in user.
+  Sign-up never depends on mail: delivery is best-effort and only gates login
+  when `EMAIL_VERIFICATION_REQUIRED=true` *and* SMTP is configured.
 - `POST /email/document` — email an attached file and/or a note.
 
 ### 9. SEO & discovery

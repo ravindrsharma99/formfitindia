@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 
-import type { TokenResponse, User } from "../types/auth";
+import type {
+  RegisterResponse,
+  ResendVerificationResponse,
+  TokenResponse,
+  User,
+} from "../types/auth";
 import { apiJson } from "../utils/api";
 import { getToken, setToken } from "../utils/authStorage";
 import { AuthContext, type AuthContextValue } from "./authContextValue";
@@ -48,13 +53,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const register = useCallback(
     async (email: string, password: string, displayName?: string) => {
-      const res = await apiJson<TokenResponse>("/api/v1/auth/register", {
+      const res = await apiJson<RegisterResponse>("/api/v1/auth/register", {
         method: "POST",
         body: { email, password, display_name: displayName || null },
       });
       applyToken(res);
+      return res;
     },
     [applyToken],
+  );
+
+  const resendVerification = useCallback(
+    () =>
+      apiJson<ResendVerificationResponse>("/api/v1/auth/resend-verification", {
+        method: "POST",
+        auth: true,
+      }),
+    [],
   );
 
   const logout = useCallback(() => {
@@ -97,6 +112,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isAuthenticated: Boolean(user),
       login,
       register,
+      resendVerification,
       logout,
       setSaveHistory,
       updateProfile,
@@ -108,6 +124,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       loading,
       login,
       register,
+      resendVerification,
       logout,
       setSaveHistory,
       updateProfile,

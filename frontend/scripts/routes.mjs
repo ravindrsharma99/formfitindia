@@ -42,6 +42,7 @@ export const EXCLUDED = new Set([
   "/register",
   "/forgot-password",
   "/reset-password",
+  "/verify-email",
   "/profile",
   "/history",
   "/jobs",

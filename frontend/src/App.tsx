@@ -60,6 +60,7 @@ import { ClassifyTool } from "./pages/ai/ClassifyTool";
 import { AuthPage } from "./pages/auth/AuthPage";
 import { ForgotPassword } from "./pages/auth/ForgotPassword";
 import { ResetPassword } from "./pages/auth/ResetPassword";
+import { VerifyEmail } from "./pages/auth/VerifyEmail";
 import { EmailDocument } from "./pages/utility/EmailDocument";
 import { QrCodeGenerator } from "./pages/utility/QrCodeGenerator";
 import { JsonFormatter } from "./pages/utility/JsonFormatter";
@@ -110,6 +111,7 @@ export default function App() {
         <Route path="/register" element={<AuthPage mode="register" />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/reset-password" element={<ResetPassword />} />
+        <Route path="/verify-email" element={<VerifyEmail />} />
         <Route path="/history" element={<History />} />
         <Route path="/profile" element={<Profile />} />
         <Route path="/jobs" element={<BackgroundJobs />} />

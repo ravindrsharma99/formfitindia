@@ -1,6 +1,10 @@
 import { createContext } from "react";
 
-import type { User } from "../types/auth";
+import type {
+  RegisterResponse,
+  ResendVerificationResponse,
+  User,
+} from "../types/auth";
 
 export interface ProfilePatch {
   display_name?: string | null;
@@ -12,7 +16,13 @@ export interface AuthContextValue {
   loading: boolean;
   isAuthenticated: boolean;
   login: (email: string, password: string) => Promise<void>;
-  register: (email: string, password: string, displayName?: string) => Promise<void>;
+  register: (
+    email: string,
+    password: string,
+    displayName?: string,
+  ) => Promise<RegisterResponse>;
+  /** Re-send the email-confirmation link to the signed-in user. */
+  resendVerification: () => Promise<ResendVerificationResponse>;
   logout: () => void;
   setSaveHistory: (enabled: boolean) => Promise<void>;
   /** Update the signed-in user's profile and refresh the cached user. */

@@ -156,9 +156,13 @@ and degrades gracefully when a dependency (database, AI key, SMTP) is missing.
   user opts in, tool runs are saved to `/history` (metadata always; result bytes
   only for a short TTL). Browse, re-download and delete your entries at
   `/history`.
-- **Profile** — manage your account at `/profile`: view your details, edit your
-  display name and change your password. Backed by `PATCH /api/v1/auth/me` and
-  `POST /api/v1/auth/change-password`.
+- **Email confirmation** — sign-up always succeeds and, when SMTP is configured,
+  sends a single-use confirmation link (idempotent, redeemed at `/verify-email`,
+  re-sendable from `/profile`). Confirming is optional unless
+  `EMAIL_VERIFICATION_REQUIRED=true` and mail actually works.
+- **Profile** — manage your account at `/profile`: view your details, confirm
+  your email, edit your display name and change your password. Backed by
+  `PATCH /api/v1/auth/me` and `POST /api/v1/auth/change-password`.
 - **Password reset** — request a reset link at `/forgot-password`; a single-use,
   time-limited token is emailed (or, when `DEBUG=true` and SMTP is off, returned
   as a `dev_token`) and redeemed at `/reset-password`.
@@ -197,8 +201,8 @@ and degrades gracefully when a dependency (database, AI key, SMTP) is missing.
   `/excel/to-json`, `/word/document`, `/word/convert`, `/word/to-pdf`,
   `/word/to-markdown`, `/utility/qr-code`, `/utility/json`, `/utility/base64`,
   `/utility/text-case`, `/utility/word-count`.
-- Account pages: `/login`, `/register`, `/forgot-password`, `/reset-password`,
-  `/history`, `/profile`, `/jobs`.
+- Account pages: `/login`, `/register`, `/verify-email`, `/forgot-password`,
+  `/reset-password`, `/history`, `/profile`, `/jobs`.
 - API docs: `/docs` (dev only).
 
 ## Project layout
@@ -473,6 +477,7 @@ See [`docs/PHASE2.md`](docs/PHASE2.md) for the full checklist.
 #### Utils, email & password reset
 - [x] Email-a-document tool at `/utility/email-document`
 - [x] QR code generator (`POST /api/v1/utility/qr`)
+- [x] Sign-up email confirmation (`/verify-email`, optional, graceful without SMTP)
 - [x] Offline text/data tools: JSON formatter, Base64, text case, word count
 - [x] Forgot-password + reset-password flow with single-use tokens
 - [x] SMTP service with a clear 503 when unconfigured
@@ -555,9 +560,9 @@ The script reads `src/constants/tools.ts`, keeps every available tool path
 (skipping `status: "coming-soon"`), adds the static/category routes
 (`/`, `/tools`, `/image`, `/pdf`, `/excel`, `/word`, `/ai`, `/utility`), excludes
 auth/account routes (`/login`, `/register`, `/forgot-password`,
-`/reset-password`, `/profile`, `/history`, `/jobs`), and writes a sorted,
-de-duplicated sitemap with `lastmod` set to the build date. Re-run it after
-adding or removing tools.
+`/reset-password`, `/verify-email`, `/profile`, `/history`, `/jobs`), and writes
+a sorted, de-duplicated sitemap with `lastmod` set to the build date. Re-run it
+after adding or removing tools.
 
 `frontend/public/robots.txt` allows everything except those auth/account flows
 and points at the sitemap, and `frontend/public/manifest.webmanifest` provides

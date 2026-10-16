@@ -8,6 +8,7 @@ features:
 | ----------------------- | -------------------------------------------------- |
 | Accounts, profile & auth| `users`                                            |
 | Password reset          | `password_reset_tokens`                            |
+| Email confirmation      | `email_verification_tokens`                        |
 | Opt-in saved history    | `processing_records`                               |
 | Background job queue    | `jobs`                                             |
 | Tool usage analytics    | `tool_usage`                                       |
@@ -88,8 +89,9 @@ alembic current
 
 | Table                | Purpose                                                            |
 | -------------------- | ------------------------------------------------------------------ |
-| `users`              | Email (unique), bcrypt password hash, `display_name`, `is_active`, and the `save_history` opt-in flag. |
+| `users`              | Email (unique), bcrypt password hash, `display_name`, `is_active`, the `save_history` opt-in flag and the `email_verified` confirmation flag. |
 | `password_reset_tokens` | Single-use, hashed, time-limited password-reset tokens (TTL).   |
+| `email_verification_tokens` | Single-use, hashed, time-limited sign-up confirmation tokens (TTL); a new one invalidates any outstanding ones. |
 | `processing_records` | One row per opt-in history entry; output bytes stored short-lived. |
 | `jobs`               | Background job queue rows (`queued` → `running` → `done`/`error`). |
 | `tool_usage`         | Aggregate per-tool run counters used by `/history/analytics`.      |

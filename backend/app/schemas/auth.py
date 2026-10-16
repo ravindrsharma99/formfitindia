@@ -44,6 +44,7 @@ class UserPublic(BaseModel):
     email: str
     display_name: str | None = None
     save_history: bool
+    email_verified: bool
     created_at: datetime
 
 
@@ -51,6 +52,18 @@ class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
     user: UserPublic
+
+
+class RegisterResponse(TokenResponse):
+    """Registration always succeeds; the verification email is best-effort.
+
+    ``email_verification_sent`` is false when SMTP is unavailable or delivery
+    failed, and ``dev_token`` carries the raw link target in local development
+    (``DEBUG=true`` without SMTP) so the flow can be exercised without mail.
+    """
+
+    email_verification_sent: bool = False
+    dev_token: str | None = None
 
 
 class UpdateProfileRequest(BaseModel):
@@ -82,6 +95,23 @@ class ForgotPasswordResponse(BaseModel):
 class ResetPasswordRequest(BaseModel):
     token: str = Field(min_length=1, max_length=256)
     new_password: str = Field(min_length=8, max_length=128)
+
+
+class VerifyEmailRequest(BaseModel):
+    token: str = Field(min_length=1, max_length=256)
+
+
+class VerifyEmailResponse(BaseModel):
+    message: str
+    email: str
+    email_verified: bool = True
+
+
+class ResendVerificationResponse(BaseModel):
+    message: str
+    delivered: bool
+    # Only populated in debug when email is not configured (local testing).
+    dev_token: str | None = None
 
 
 class MessageResponse(BaseModel):

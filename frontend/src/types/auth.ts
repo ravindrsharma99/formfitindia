@@ -3,6 +3,7 @@ export interface User {
   email: string;
   display_name: string | null;
   save_history: boolean;
+  email_verified: boolean;
   created_at: string;
 }
 
@@ -10,6 +11,25 @@ export interface TokenResponse {
   access_token: string;
   token_type: string;
   user: User;
+}
+
+export interface RegisterResponse extends TokenResponse {
+  /** False when mail is not configured or delivery failed (sign-up still works). */
+  email_verification_sent: boolean;
+  /** Present only in local development, where no email is actually sent. */
+  dev_token?: string | null;
+}
+
+export interface ResendVerificationResponse {
+  message: string;
+  delivered: boolean;
+  dev_token?: string | null;
+}
+
+export interface VerifyEmailResponse {
+  message: string;
+  email: string;
+  email_verified: boolean;
 }
 
 export interface HistoryItem {
