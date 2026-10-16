@@ -33,7 +33,14 @@ if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
 # Provide the URL to the (offline) config section as well.
-config.set_main_option("sqlalchemy.url", settings.database_url)
+#
+# Alembic stores this value in a ConfigParser section, where "%" introduces an
+# interpolation escape. A URL-encoded password ("%2F" for "/", "%40" for "@",
+# ...) is normal in managed-Postgres connection strings -- Supabase's pooler
+# URIs included -- and would otherwise abort every run with
+# "invalid interpolation syntax". Escape it for storage; ConfigParser reverses
+# the escape when the value is read back, so SQLAlchemy still sees the real DSN.
+config.set_main_option("sqlalchemy.url", settings.database_url.replace("%", "%%"))
 
 # Register every model on ``Base.metadata`` for autogenerate support.
 _import_models()

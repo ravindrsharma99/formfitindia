@@ -552,6 +552,22 @@ when you want sign-in or opt-in history.
    string → Session pooler** and copy the URI. Use the **pooler** (IPv4), not the
    direct `db.<ref>.supabase.co` host, which is IPv6-only and not reliably
    reachable from Render.
+
+   ```text
+   postgresql://postgres.<ref>:<PASSWORD>@aws-0-<region>.pooler.supabase.com:5432/postgres
+   ```
+
+   - Port **5432** (session mode). Port 6543 is the transaction pooler, which
+     breaks prepared statements.
+   - Keep the `postgres.<ref>` username; a bare `postgres` is rejected by the
+     pooler.
+   - The password is **percent-encoded** in the URI (`/` → `%2F`, `@` → `%40`,
+     `:` → `%3A`). Generated Supabase passwords often contain those characters,
+     so copy the string from the dashboard instead of typing it. `alembic/env.py`
+     escapes `%` before handing the DSN to Alembic, so migrations accept it.
+   - `<region>` must match the project's region (`ap-northeast-1` for Tokyo,
+     `ap-southeast-1` for Singapore, …). Create the project in the region closest
+     to your Render service — the API talks to the database on every request.
 2. Add these to the Render service (Environment):
    - `DATABASE_URL=<pooler URI>`
    - `DB_ENABLED=true`
