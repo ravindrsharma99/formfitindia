@@ -26,6 +26,35 @@ def _reset_rate_limiter():
     rate_limiter.reset()
 
 
+# --- Database outages must not take the service down ---
+
+def test_service_survives_an_unreachable_database(monkeypatch):
+    """A dead/paused database must not stop the stateless tools or the probe."""
+    from app.core import database
+
+    monkeypatch.setattr(settings, "db_enabled", True)
+    # Nothing listens on port 1, so the startup connection is refused.
+    monkeypatch.setattr(
+        settings,
+        "database_url",
+        "postgresql+psycopg2://user:pw@127.0.0.1:1/nope",
+    )
+    database.dispose_engine()
+    try:
+        database.init_engine()  # must not raise
+        assert database.db_status() == "error"
+
+        health = client.get("/api/v1/health")
+        assert health.status_code == 200
+        assert health.json()["status"] == "ok"
+        assert health.json()["database"] == "error"
+
+        # Stateless endpoints are unaffected.
+        assert client.get(RATE_LIMITED_PATH).status_code in (200, 404)
+    finally:
+        database.dispose_engine()
+
+
 # --- Security headers ---
 
 def test_security_headers_present_on_normal_response():
