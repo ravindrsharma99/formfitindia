@@ -31,6 +31,12 @@ export interface PdfPreviewProps {
   rotation?: number;
   /** Rendering resolution for the preview image. */
   dpi?: number;
+  /**
+   * Tallest the fitted page may be, in CSS pixels. The editor raises this so a
+   * working document can be inspected at a larger size; the page is still
+   * scaled down to fit the available width, so narrow screens are unaffected.
+   */
+  maxStageHeight?: number;
 }
 
 interface ApiErrorShape {
@@ -40,7 +46,7 @@ interface ApiErrorShape {
 const PREVIEW_PATH = "/api/v1/pdf/preview";
 const DEFAULT_DPI = 110;
 const FALLBACK_WIDTH = 640;
-const MAX_STAGE_HEIGHT = 560;
+const DEFAULT_MAX_STAGE_HEIGHT = 560;
 
 /** Round any angle to the nearest quarter turn (0-3). */
 function quarterTurns(degrees: number): number {
@@ -73,6 +79,7 @@ export function PdfPreview({
   overlay,
   rotation = 0,
   dpi = DEFAULT_DPI,
+  maxStageHeight = DEFAULT_MAX_STAGE_HEIGHT,
 }: PdfPreviewProps) {
   const [currentPage, setCurrentPage] = useState(page);
   const [totalPages, setTotalPages] = useState(0);
@@ -209,7 +216,7 @@ export function PdfPreview({
   const available = viewportWidth > 0 ? viewportWidth : FALLBACK_WIDTH;
   const scale =
     boxWidth > 0 && boxHeight > 0
-      ? Math.min(available / boxWidth, MAX_STAGE_HEIGHT / boxHeight)
+      ? Math.min(available / boxWidth, maxStageHeight / boxHeight)
       : 0;
 
   const sized = Boolean(natural);

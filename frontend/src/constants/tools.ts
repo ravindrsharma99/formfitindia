@@ -129,6 +129,28 @@ export const TOOLS: Tool[] = [
 
   // ----------------------- PDF tools -----------------------
   {
+    id: "pdf-editor",
+    name: "PDF Editor",
+    category: "pdf",
+    icon: "🖊️",
+    shortDescription: "Edit a PDF by hand — rotate, delete, reorder and extract pages.",
+    description:
+      "Open a PDF in a big live preview and edit it page by page: rotate, delete, reorder and extract pages. Every change stacks onto a working copy that stays in your browser, with undo and redo, and you download the finished file when you are done. Free, no sign-up and your file is never stored.",
+    path: "/pdf/editor",
+    status: "available",
+    keywords: [
+      "pdf",
+      "editor",
+      "edit pdf",
+      "rotate",
+      "delete pages",
+      "reorder",
+      "organize",
+      "extract",
+      "pages",
+    ],
+  },
+  {
     id: "merge-pdf",
     name: "Merge PDF",
     category: "pdf",

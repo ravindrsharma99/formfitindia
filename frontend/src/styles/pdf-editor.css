@@ -1,0 +1,153 @@
+/* ==========================================================================
+   FormFit India — manual PDF editor
+   The working-copy bar, the tool palette and the page-order header used by
+   the unified `/pdf/editor` page. The two-pane preview/controls layout and
+   the thumbnail grid come from `pdf-preview.css` and `page-grid.css`.
+   ========================================================================== */
+
+/* ------------------------------ Working-copy bar ------------------------------ */
+.pdf-editor__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-surface-alt);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+
+.pdf-editor__file {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.pdf-editor__name {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pdf-editor__meta {
+  color: var(--color-text-muted);
+  font-size: 0.82rem;
+}
+
+.pdf-editor__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* ------------------------------ Tool palette ------------------------------ */
+.pdf-editor__tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+.pdf-editor__tool {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pdf-editor__tool:hover:not(:disabled) {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+.pdf-editor__tool--active {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+
+.pdf-editor__tool:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* ------------------------------ Inline quick actions ------------------------------ */
+.pdf-editor__quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-top: 6px;
+}
+
+.pdf-editor__quick-btn {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--color-primary);
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.pdf-editor__quick-btn:disabled {
+  color: var(--color-text-subtle);
+  text-decoration: none;
+  cursor: not-allowed;
+}
+
+/* ------------------------------ Page grid header ------------------------------ */
+.pdf-editor__grid {
+  margin-top: var(--space-5);
+}
+
+.pdf-editor__grid-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+.pdf-editor__grid-title {
+  margin: 0;
+  font-size: 1rem;
+}
+
+/* ------------------------------ Applied-changes log ------------------------------ */
+.pdf-editor__log {
+  margin: var(--space-3) 0 0;
+  padding-left: 1.2rem;
+  color: var(--color-text-muted);
+  font-size: 0.85rem;
+}
+
+.pdf-editor__log li + li {
+  margin-top: 2px;
+}
+
+/* ------------------------------ Small screens ------------------------------ */
+@media (max-width: 480px) {
+  .pdf-editor__bar {
+    padding: var(--space-3);
+  }
+
+  .pdf-editor__actions {
+    width: 100%;
+  }
+
+  .pdf-editor__actions .btn {
+    flex: 1 1 auto;
+  }
+}

@@ -17,6 +17,7 @@ import { DpiChanger } from "./pages/image/DpiChanger";
 import { WatermarkImage } from "./pages/image/WatermarkImage";
 import { EnhanceImage } from "./pages/image/EnhanceImage";
 
+import { PdfEditor } from "./pages/pdf/PdfEditor";
 import { MergePdf } from "./pages/pdf/MergePdf";
 import { CompressPdf } from "./pages/pdf/CompressPdf";
 import { SplitPdf } from "./pages/pdf/SplitPdf";
@@ -131,6 +132,7 @@ export default function App() {
         <Route path="/image/enhance" element={<EnhanceImage />} />
 
         {/* PDF tools */}
+        <Route path="/pdf/editor" element={<PdfEditor />} />
         <Route path="/pdf/merge" element={<MergePdf />} />
         <Route path="/pdf/compress" element={<CompressPdf />} />
         <Route path="/pdf/split" element={<SplitPdf />} />
