@@ -1,0 +1,83 @@
+# Build the FormFit India frontend with pre-rendering (so every route ships
+# static, crawler-ready HTML) and deploy frontend/dist to Cloudflare Workers.
+#
+# Why this instead of Cloudflare's own Git build: the Cloudflare build image has
+# no Chrome, so `npm run prerender` is skipped there. GitHub's ubuntu-latest
+# runners ship Google Chrome, so pre-rendering works here and the Worker serves
+# real HTML per route.
+#
+# Required repository secret
+#   CLOUDFLARE_API_TOKEN   — Cloudflare → My Profile → API Tokens → Create Token
+#                            → "Edit Cloudflare Workers" template.
+#
+# Optional repository variables (Settings → Secrets and variables → Actions →
+# Variables). Leave unset to use the defaults noted below.
+#   VITE_API_BASE_URL      — the Render API origin, e.g.
+#                            https://formfit-api.onrender.com. Unset ⇒ the app
+#                            calls "/api/..." on its own origin (tools that
+#                            need the API will fail until this is set).
+#   VITE_SITE_URL          — canonical/sitemap origin. Unset ⇒ the repo default
+#                            (https://formfitindia.in).
+#   CLOUDFLARE_ACCOUNT_ID  — overrides the default account id below.
+
+name: Deploy frontend
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "frontend/**"
+      - ".github/workflows/deploy-frontend.yml"
+  workflow_dispatch:
+
+# Never run two deploys at once; a newer push supersedes an in-flight one.
+concurrency:
+  group: deploy-frontend
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: frontend
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      # sitemap → tsc + vite build → pre-render (needs Chrome) → verify SEO.
+      # PRERENDER_STRICT makes a missing browser a hard failure instead of
+      # silently deploying an un-pre-rendered site.
+      - name: Build (with pre-render)
+        env:
+          VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
+          VITE_SITE_URL: ${{ vars.VITE_SITE_URL }}
+          PRERENDER_STRICT: "1"
+        run: npm run build:seo
+
+      - name: Show what will be uploaded
+        run: du -sh dist && find dist -maxdepth 1 -mindepth 1 | sort | head -20
+
+      - name: Deploy to Cloudflare Workers
+        if: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || '21ec60f2794ecb6d19d57a5610df1828' }}
+        run: npx --yes wrangler@4 deploy
+
+      - name: Warn when the Cloudflare token is missing
+        if: ${{ secrets.CLOUDFLARE_API_TOKEN == '' }}
+        run: |
+          echo "::warning title=Deploy skipped::CLOUDFLARE_API_TOKEN is not set, so the build succeeded but nothing was deployed. Add it under Settings → Secrets and variables → Actions → New repository secret, then re-run this workflow."

@@ -437,12 +437,43 @@ npm run build:seo   # sitemap → build → prerender → verify
 
 This needs a headless Chrome. On a Mac, `npm run deploy` picks up the installed
 Google Chrome and pre-renders automatically, so the Worker serves static HTML for
-every route. The **Cloudflare build image has no Chrome**, so a Git-connected
-build skips this step (it warns and continues) unless you pre-render in CI —
-GitHub Actions' `ubuntu-latest` ships Chrome/Chromium — and publish that `dist/`
-with `npx wrangler deploy` (Workers) or
-`npx wrangler pages deploy dist --project-name=<project>` (Pages), storing
-`CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` as repository secrets.
+every route.
+
+The **Cloudflare build image has no Chrome**, so a Git-connected Cloudflare build
+skips this step (it warns and continues). To keep full static SEO *and* deploy on
+every push, use the committed GitHub Action — see below.
+
+### 3b. Auto-deploy on push (GitHub Actions)
+
+[`.github/workflows/deploy-frontend.yml`](../.github/workflows/deploy-frontend.yml)
+runs on every push to `main` that touches `frontend/**`:
+
+```
+checkout → Node 22 → npm ci → npm run lint
+        → npm run build:seo   (runs on ubuntu-latest, which ships Chrome)
+        → npx wrangler deploy (uploads frontend/dist)
+```
+
+It deploys with `PRERENDER_STRICT=1`, so a missing browser fails the build
+rather than silently shipping an un-pre-rendered site.
+
+**One-time setup:**
+
+1. Cloudflare → **My Profile → API Tokens → Create Token** → use the
+   **"Edit Cloudflare Workers"** template → *Continue → Create Token* → copy it.
+2. GitHub repo → **Settings → Secrets and variables → Actions** →
+   *New repository secret* → name `CLOUDFLARE_API_TOKEN`, paste the token.
+3. *(optional)* Add these **Variables** (same screen, *Variables* tab):
+   - `VITE_API_BASE_URL` — the Render origin, e.g.
+     `https://formfit-api.onrender.com` (until this is set, the deployed app
+     calls `/api/...` on the Worker itself and file tools fail).
+   - `VITE_SITE_URL` — the canonical origin if it differs from the repo default
+     `https://formfitindia.in`.
+   - `CLOUDFLARE_ACCOUNT_ID` — only if you move to a different account.
+
+Until the secret exists the workflow still runs, builds successfully, and emits
+a warning instead of deploying. Add the secret and re-run it (or push again) to
+publish.
 
 ### 4. Post-deploy checklist
 
