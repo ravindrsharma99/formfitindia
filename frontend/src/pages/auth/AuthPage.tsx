@@ -18,7 +18,7 @@ const validateName = maxLength(120, "Name");
 
 export function AuthPage({ mode }: AuthPageProps) {
   const isRegister = mode === "register";
-  const { login, register } = useAuth();
+  const { login, register, resendVerification } = useAuth();
   const { notify } = useToast();
   const navigate = useNavigate();
   const location = useLocation();
@@ -32,6 +32,9 @@ export function AuthPage({ mode }: AuthPageProps) {
   const [busy, setBusy] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [registered, setRegistered] = useState<RegisterResponse | null>(null);
+  const [needsConfirmation, setNeedsConfirmation] = useState(false);
+  const [resendBusy, setResendBusy] = useState(false);
+  const [resendNotice, setResendNotice] = useState<string | null>(null);
 
   useSeo({
     title: isRegister ? "Create an account" : "Sign in",
@@ -59,6 +62,8 @@ export function AuthPage({ mode }: AuthPageProps) {
     event.preventDefault();
     setSubmitted(true);
     setError(null);
+    setResendNotice(null);
+    setNeedsConfirmation(false);
     if (hasErrors) return;
 
     setBusy(true);
@@ -75,9 +80,29 @@ export function AuthPage({ mode }: AuthPageProps) {
         navigate(redirectTo, { replace: true });
       }
     } catch (err) {
+      if (err instanceof ApiError && err.code === "email_not_verified") {
+        setNeedsConfirmation(true);
+      }
       setError(err instanceof ApiError ? err.message : "Something went wrong. Please try again.");
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function handleResend(target?: string) {
+    setResendBusy(true);
+    setResendNotice(null);
+    try {
+      const res = await resendVerification(target?.trim() || undefined);
+      setResendNotice(res.message);
+    } catch (err) {
+      setResendNotice(
+        err instanceof ApiError
+          ? err.message
+          : "Could not send the confirmation email. Please try again.",
+      );
+    } finally {
+      setResendBusy(false);
     }
   }
 
@@ -102,8 +127,9 @@ export function AuthPage({ mode }: AuthPageProps) {
           <div className="status status--info" role="status">
             <span aria-hidden="true">ℹ️</span>
             <span>
-              We couldn&apos;t send the confirmation email right now. Your account
-              works regardless — you can resend the link later from your profile.
+              {registered.email_verification_required
+                ? "We couldn't send the confirmation email right now. Ask for a new one below — you'll need to confirm this address before you can sign in again."
+                : "We couldn't send the confirmation email right now. Your account works regardless — you can ask for a new link below."}
             </span>
           </div>
         )}
@@ -118,10 +144,24 @@ export function AuthPage({ mode }: AuthPageProps) {
           </p>
         )}
 
-        <p style={{ color: "var(--color-text-muted, #555)" }}>
-          Confirming is optional. It just lets us email you about password resets
-          later.
-        </p>
+        {registered.email_verification_required ? (
+          <p style={{ color: "var(--color-text-muted, #555)" }}>
+            You&apos;ll need to confirm this address before you can sign in again, so
+            it&apos;s worth doing now.
+          </p>
+        ) : (
+          <p style={{ color: "var(--color-text-muted, #555)" }}>
+            Confirming is optional. It just lets us email you about password resets
+            later.
+          </p>
+        )}
+
+        {resendNotice && (
+          <div className="status status--info" role="status">
+            <span aria-hidden="true">ℹ️</span>
+            <span>{resendNotice}</span>
+          </div>
+        )}
 
         <div className="btn-row">
           <button
@@ -130,6 +170,14 @@ export function AuthPage({ mode }: AuthPageProps) {
             onClick={() => navigate(redirectTo, { replace: true })}
           >
             Continue to your account
+          </button>
+          <button
+            type="button"
+            className="btn btn--ghost"
+            onClick={() => handleResend()}
+            disabled={resendBusy}
+          >
+            {resendBusy ? "Sending…" : "Resend confirmation email"}
           </button>
         </div>
       </div>
@@ -224,6 +272,27 @@ export function AuthPage({ mode }: AuthPageProps) {
             <span aria-hidden="true">⚠️</span>
             <span>{error}</span>
           </div>
+        )}
+
+        {needsConfirmation && (
+          <>
+            <div className="btn-row">
+              <button
+                type="button"
+                className="btn btn--ghost"
+                onClick={() => handleResend(email)}
+                disabled={resendBusy}
+              >
+                {resendBusy ? "Sending…" : "Resend confirmation email"}
+              </button>
+            </div>
+            {resendNotice && (
+              <div className="status status--info" role="status">
+                <span aria-hidden="true">ℹ️</span>
+                <span>{resendNotice}</span>
+              </div>
+            )}
+          </>
         )}
 
         <div className="btn-row">

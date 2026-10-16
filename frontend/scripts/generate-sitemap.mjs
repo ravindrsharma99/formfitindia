@@ -11,7 +11,7 @@
 import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-import { SITE_URL, allRoutes, priorityFor, root } from "./routes.mjs";
+import { SITE_URL, EXCLUDED, allRoutes, priorityFor, root } from "./routes.mjs";
 
 const CHANGEFREQ = "weekly";
 
@@ -49,10 +49,16 @@ console.log(`Wrote ${count} URLs to public/sitemap.xml (${SITE_URL})`);
 
 /**
  * robots.txt is generated too, so its `Sitemap:` line always matches
- * `VITE_SITE_URL`. The API is not content, and the account / one-time flows
- * add no value in search results, so both are kept out of the index.
+ * `VITE_SITE_URL`. The API is not content, and every route excluded from the
+ * sitemap (account / one-time flows) is disallowed here as well — both lists
+ * come from `routes.mjs`, so they cannot drift apart.
  */
 function buildRobots() {
+  const disallow = [...EXCLUDED]
+    .sort((a, b) => a.localeCompare(b))
+    .map((path) => `Disallow: ${path}\n`)
+    .join("");
+
   return (
     `User-agent: *\n` +
     `Allow: /\n` +
@@ -61,13 +67,7 @@ function buildRobots() {
     `Disallow: /api/\n` +
     `\n` +
     `# Auth, account and one-time flows add no value in search results.\n` +
-    `Disallow: /login\n` +
-    `Disallow: /register\n` +
-    `Disallow: /forgot-password\n` +
-    `Disallow: /reset-password\n` +
-    `Disallow: /profile\n` +
-    `Disallow: /history\n` +
-    `Disallow: /jobs\n` +
+    disallow +
     `\n` +
     `Sitemap: ${SITE_URL}/sitemap.xml\n`
   );

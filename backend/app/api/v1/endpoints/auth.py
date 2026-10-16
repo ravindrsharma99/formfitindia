@@ -12,8 +12,14 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.core.deps import get_current_user, require_session
-from app.core.exceptions import AppError, AuthError, ConflictError, ValidationError
+from app.core.deps import get_current_user, get_optional_user, require_session
+from app.core.exceptions import (
+    AppError,
+    AuthError,
+    ConflictError,
+    EmailNotVerifiedError,
+    ValidationError,
+)
 from app.core.security import create_access_token, hash_password, verify_password
 from app.models.email_verification import EmailVerificationToken
 from app.models.password_reset import PasswordResetToken
@@ -26,6 +32,7 @@ from app.schemas.auth import (
     MessageResponse,
     RegisterRequest,
     RegisterResponse,
+    ResendVerificationRequest,
     ResetPasswordRequest,
     ResendVerificationResponse,
     TokenResponse,
@@ -45,6 +52,12 @@ _RESET_MESSAGE = (
     "If an account exists for that email, we've sent password reset instructions."
 )
 
+# Same reasoning as _RESET_MESSAGE, for the signed-out resend-verification path.
+_RESEND_MESSAGE = (
+    "If that email address has an unconfirmed account, we've sent it a fresh "
+    "confirmation link."
+)
+
 
 def _hash_token(token: str) -> str:
     """Tokens are stored hashed, so a database leak cannot be replayed."""
@@ -54,6 +67,15 @@ def _hash_token(token: str) -> str:
 def _dev_token(token: str, delivered: bool) -> str | None:
     """Hand back the raw token only in local development without working mail."""
     return token if (settings.debug and not delivered) else None
+
+
+def _verification_is_enforced() -> bool:
+    """Confirmation only blocks sign-in when it is switched on *and* mail works.
+
+    Tying enforcement to a working mail setup means a broken SMTP configuration
+    can never lock everybody out of their account.
+    """
+    return settings.email_verification_required and email_service.is_configured()
 
 
 def _issue_email_verification(user: User, db: Session) -> str:
@@ -136,6 +158,7 @@ async def register(
         user=UserPublic.model_validate(user),
         email_verification_sent=sent,
         dev_token=_dev_token(verification_token, sent),
+        email_verification_required=_verification_is_enforced(),
     )
 
 
@@ -148,14 +171,10 @@ async def login(payload: LoginRequest, db: Session = Depends(require_session)) -
         raise AuthError("This account is disabled.")
     # Only enforce verification when mail actually works, so a broken SMTP setup
     # can never lock everybody out of their account.
-    if (
-        settings.email_verification_required
-        and email_service.is_configured()
-        and not user.email_verified
-    ):
-        raise AuthError(
-            "Please confirm your email address first — open the verification "
-            "link we emailed you, or resend it from your profile."
+    if _verification_is_enforced() and not user.email_verified:
+        raise EmailNotVerifiedError(
+            "Please confirm your email address before signing in — open the "
+            "link we emailed you, or request a fresh one below."
         )
 
     token = create_access_token(user.id)
@@ -206,25 +225,59 @@ async def verify_email(
 
 @router.post("/resend-verification", response_model=ResendVerificationResponse)
 async def resend_verification(
-    user: User = Depends(get_current_user),
+    payload: ResendVerificationRequest | None = None,
+    user: User | None = Depends(get_optional_user),
     db: Session = Depends(require_session),
 ) -> ResendVerificationResponse:
-    """Email a fresh verification link to the signed-in user."""
-    if user.email_verified:
+    """Email a fresh verification link.
+
+    Works signed in or signed out. Signed-out matters: unconfirmed users are
+    blocked from signing in, so a lost session would otherwise strand them with
+    no way to request a new link. For signed-out callers the response is
+    identical whether or not the address has a pending account, so this cannot
+    be used to discover who has an account here.
+    """
+    if user is not None:
+        if user.email_verified:
+            return ResendVerificationResponse(
+                message="Your email address is already confirmed.", delivered=False
+            )
+        token = _issue_email_verification(user, db)
+        delivered = await _send_verification_email(user, token)
         return ResendVerificationResponse(
-            message="Your email address is already confirmed.", delivered=False
+            message=(
+                "We've sent a fresh confirmation link to your inbox."
+                if delivered
+                else "We couldn't send the confirmation email right now. Please try again later."
+            ),
+            delivered=delivered,
+            dev_token=_dev_token(token, delivered),
         )
 
-    token = _issue_email_verification(user, db)
-    delivered = await _send_verification_email(user, token)
+    email = payload.email if payload else None
+    if not email:
+        raise ValidationError("Enter the email address you signed up with.")
+
+    account = db.execute(
+        select(User).where(User.email == email)
+    ).scalar_one_or_none()
+
+    delivered = False
+    dev_token: str | None = None
+    attempted = (
+        account is not None and account.is_active and not account.email_verified
+    )
+    if attempted:
+        token = _issue_email_verification(account, db)
+        delivered = await _send_verification_email(account, token)
+        dev_token = _dev_token(token, delivered)
+
     return ResendVerificationResponse(
-        message=(
-            "We've sent a fresh confirmation link to your inbox."
-            if delivered
-            else "We couldn't send the confirmation email right now. Please try again later."
-        ),
-        delivered=delivered,
-        dev_token=_dev_token(token, delivered),
+        # Sending nothing (unknown or already-confirmed address) is reported the
+        # same as a successful send, so the answer never reveals account state.
+        message=_RESEND_MESSAGE,
+        delivered=delivered or not attempted,
+        dev_token=dev_token,
     )
 
 

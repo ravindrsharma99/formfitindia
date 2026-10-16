@@ -120,13 +120,21 @@ def build_verification_email(verify_url: str) -> tuple[str, str]:
     subject = "Confirm your FormFit India email address"
     minutes = settings.email_verification_expire_minutes
     window = f"{minutes // 60} hours" if minutes >= 120 else f"{minutes} minutes"
+    if settings.email_verification_required:
+        tail = (
+            "You will need to confirm this address before you can sign in again, "
+            "and it is also how we would reach you about password resets."
+        )
+    else:
+        tail = (
+            "Confirming is optional, but it is the only way we can email you "
+            "about password resets, so it is worth doing now."
+        )
     body = (
         "Thanks for creating a FormFit India account.\n\n"
         f"Confirm this email address here (link expires in {window}):\n"
         f"{verify_url}\n\n"
-        "Until you confirm it, we can't email you about password resets, so it "
-        "is worth doing now. You can also ignore this message — your account "
-        "already works without it.\n\n"
+        f"{tail}\n\n"
         "— FormFit India"
     )
     return subject, body

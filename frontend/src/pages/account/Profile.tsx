@@ -266,8 +266,8 @@ export function Profile() {
             <div className="status status--info" role="status">
               <span aria-hidden="true">ℹ️</span>
               <span>
-                {user.email} is not confirmed yet. Confirming lets us email you
-                about password resets.
+                {user.email} isn&apos;t confirmed yet. Confirm it to finish setting
+                up your account, and so we can email you about password resets.
               </span>
             </div>
             <div className="btn-row">

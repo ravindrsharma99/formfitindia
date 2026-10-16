@@ -131,7 +131,7 @@ well for a small Indian deployment:
 ```
 SMTP_ENABLED=true
 SMTP_HOST=smtp-relay.brevo.com
-SMTP_PORT=587
+SMTP_PORT=2525                                 # see the note below
 SMTP_USERNAME=<the SMTP login Brevo shows, e.g. 91a2b3c4@smtp-brevo.com>
 SMTP_PASSWORD=<the SMTP key>
 SMTP_FROM=FormFit India <no-reply@formfitindia.in>
@@ -140,6 +140,13 @@ FRONTEND_BASE_URL=https://formfitindia.in      # links in the emails point here
 EMAIL_VERIFICATION_EXPIRE_MINUTES=1440         # confirmation link TTL (24h)
 EMAIL_VERIFICATION_REQUIRED=false              # see below
 ```
+
+> **Use port `2525`, not `587`.** Render's *free* web services block outbound
+> traffic to SMTP ports `25`, `465` and `587`, so the connection just times out
+> and sign-up reports `"email_verification_sent": false` (the warning
+> `Could not send email: timed out` shows up in the logs). Brevo also listens on
+> `2525`, which is not blocked, so mail works without upgrading the instance.
+> Paid instance types are unrestricted and can use `587`.
 
 Two behaviours worth knowing:
 
@@ -157,8 +164,13 @@ Two behaviours worth knowing:
      AND created_at < TIMESTAMPTZ '2026-10-16 16:04:21+00';  -- f0f0aac4a9d6
   ```
 
-  There is no in-app escape hatch once enforced: to let everyone back in,
-  unset the flag and restart.
+  A user who never confirmed is not stranded: `POST /auth/resend-verification`
+  also works **signed out**, taking the registered address in the body, and the
+  sign-in page shows a "Resend confirmation email" button when a sign-in is
+  refused with the `email_not_verified` code. The signed-out response is
+  identical for unknown, pending and already-confirmed addresses, so it cannot
+  be used to discover who has an account. To let absolutely everyone back in at
+  once, unset the flag and restart.
 
 ### Security headers & HSTS
 

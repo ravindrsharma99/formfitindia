@@ -16,6 +16,8 @@ export interface TokenResponse {
 export interface RegisterResponse extends TokenResponse {
   /** False when mail is not configured or delivery failed (sign-up still works). */
   email_verification_sent: boolean;
+  /** True when the account must be confirmed before signing in again. */
+  email_verification_required: boolean;
   /** Present only in local development, where no email is actually sent. */
   dev_token?: string | null;
 }

@@ -139,12 +139,50 @@ def test_verify_email_rejects_an_expired_token(client, monkeypatch):
 # --- resending ------------------------------------------------------------
 
 
-def test_resend_verification_requires_a_session(client):
-    payload = _register(client, "resend-anon@example.com")
-    assert payload["dev_token"]
-
+def test_resend_verification_without_a_session_needs_an_email(client):
+    """A signed-out caller must say which address to re-send to."""
     response = client.post("/api/v1/auth/resend-verification")
-    assert response.status_code == 401
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "validation_error"
+
+
+def test_resend_verification_works_signed_out(client, monkeypatch):
+    """The whole point: an unconfirmed user who cannot sign in can still ask
+    for a fresh link, using only the address they registered with."""
+    sent = _configure_smtp(monkeypatch)
+    _register(client, "stranded@example.com")
+    sent.clear()  # ignore the message register itself sent
+
+    response = client.post(
+        "/api/v1/auth/resend-verification", json={"email": "stranded@example.com"}
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["delivered"] is True
+    assert sent["to"] == "stranded@example.com"
+
+
+def test_resend_verification_signed_out_hides_unknown_addresses(client, monkeypatch):
+    """Unknown and already-confirmed addresses must look identical to a real send."""
+    # Confirm an account while mail is off, so the development shortcut hands
+    # back the raw token.
+    confirmed = _register(client, "already-done@example.com")
+    client.post("/api/v1/auth/verify-email", json={"token": confirmed["dev_token"]})
+
+    sent = _configure_smtp(monkeypatch)
+
+    unknown = client.post(
+        "/api/v1/auth/resend-verification", json={"email": "nobody@example.com"}
+    )
+    assert unknown.status_code == 200, unknown.text
+    assert unknown.json()["delivered"] is True
+    assert sent == {}  # nothing was actually emailed
+
+    second = client.post(
+        "/api/v1/auth/resend-verification", json={"email": "already-done@example.com"}
+    )
+    assert second.status_code == 200, second.text
+    assert second.json()["delivered"] is True
+    assert sent == {}
 
 
 def test_resend_verification_issues_a_fresh_link(client):
@@ -186,11 +224,19 @@ def test_login_requires_verification_only_when_enabled_and_smtp_works(
     monkeypatch.setattr(settings, "email_verification_required", True)
 
     payload = _register(client, "gate@example.com")
+    assert payload["email_verification_required"] is True
     blocked = client.post(
         "/api/v1/auth/login", json={"email": "gate@example.com", "password": "password1"}
     )
-    assert blocked.status_code == 401
+    assert blocked.status_code == 403
+    assert blocked.json()["error"]["code"] == "email_not_verified"
     assert "confirm" in blocked.json()["error"]["message"].lower()
+
+
+def test_register_reports_that_confirming_is_optional_by_default(client):
+    """With the switch off (or no SMTP) the UI must not claim confirming is required."""
+    payload = _register(client, "optional@example.com")
+    assert payload["email_verification_required"] is False
 
 
 def test_login_is_never_blocked_without_smtp(client, monkeypatch):

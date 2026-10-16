@@ -134,7 +134,9 @@ route.
   or (when `DEBUG=true` without SMTP) returns a `dev_token`.
 - `POST /auth/reset-password` — redeems a single-use, time-limited hashed token.
 - `POST /auth/verify-email` — redeems a sign-up confirmation link (idempotent);
-  `POST /auth/resend-verification` issues a fresh one to the signed-in user.
+  `POST /auth/resend-verification` issues a fresh one, and also accepts the
+  registered email in the body when the caller is **signed out** (a user who
+  cannot sign in must still be able to request a new link).
   Sign-up never depends on mail: delivery is best-effort and only gates login
   when `EMAIL_VERIFICATION_REQUIRED=true` *and* SMTP is configured.
 - `POST /email/document` — email an attached file and/or a note.

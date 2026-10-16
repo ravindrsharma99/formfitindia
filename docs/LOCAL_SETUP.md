@@ -190,6 +190,12 @@ Sign-up, reset and confirmation links are built from `FRONTEND_BASE_URL`, so set
 it to the origin users actually visit (it is `http://localhost:5173` in dev).
 `EMAIL_VERIFICATION_REQUIRED=true` additionally requires a confirmed email to
 sign in — but only when SMTP is configured, so it can never lock you out locally.
+A signed-out user can always request a fresh confirmation link (the sign-in page
+offers a "Resend confirmation email" button), so an expired link is recoverable.
+
+If mail times out on port `587` in production, the host is probably blocking
+outbound SMTP (Render's free tier blocks `25`, `465` and `587`); switch
+`SMTP_PORT` to `2525`.
 
 While email is **not** configured (`SMTP_ENABLED=false`), the backend logs the
 reset link to the console and, when `DEBUG=true`, also returns it in the

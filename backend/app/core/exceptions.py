@@ -27,7 +27,20 @@ class ValidationError(AppError):
     code = "validation_error"
 
 
+class EmailNotVerifiedError(AppError):
+    """Credentials were correct but the address has not been confirmed yet.
+
+    A distinct code (rather than the generic ``unauthorized``) lets the client
+    offer a "resend confirmation email" action instead of a dead end. This is
+    only ever raised *after* the password checks out, so it leaks nothing.
+    """
+
+    status_code = status.HTTP_403_FORBIDDEN
+    code = "email_not_verified"
+
+
 class UnsupportedFileTypeError(AppError):
+    """The uploaded file's format is not accepted by the requested tool."""
     status_code = status.HTTP_415_UNSUPPORTED_MEDIA_TYPE
     code = "unsupported_file_type"
 

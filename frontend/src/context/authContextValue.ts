@@ -22,7 +22,7 @@ export interface AuthContextValue {
     displayName?: string,
   ) => Promise<RegisterResponse>;
   /** Re-send the email-confirmation link to the signed-in user. */
-  resendVerification: () => Promise<ResendVerificationResponse>;
+  resendVerification: (email?: string) => Promise<ResendVerificationResponse>;
   logout: () => void;
   setSaveHistory: (enabled: boolean) => Promise<void>;
   /** Update the signed-in user's profile and refresh the cached user. */

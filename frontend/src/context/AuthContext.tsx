@@ -64,10 +64,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const resendVerification = useCallback(
-    () =>
+    // An unconfirmed user cannot sign in, so this also accepts the address they
+    // registered with and works without a session.
+    (email?: string) =>
       apiJson<ResendVerificationResponse>("/api/v1/auth/resend-verification", {
         method: "POST",
         auth: true,
+        body: email ? { email } : undefined,
       }),
     [],
   );

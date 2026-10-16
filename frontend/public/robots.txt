@@ -5,13 +5,13 @@ Allow: /
 Disallow: /api/
 
 # Auth, account and one-time flows add no value in search results.
-Disallow: /login
-Disallow: /register
 Disallow: /forgot-password
-Disallow: /reset-password
-Disallow: /verify-email
-Disallow: /profile
 Disallow: /history
 Disallow: /jobs
+Disallow: /login
+Disallow: /profile
+Disallow: /register
+Disallow: /reset-password
+Disallow: /verify-email
 
 Sitemap: https://formfitindia.in/sitemap.xml

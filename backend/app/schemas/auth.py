@@ -64,6 +64,9 @@ class RegisterResponse(TokenResponse):
 
     email_verification_sent: bool = False
     dev_token: str | None = None
+    # True when confirming is required before the account can sign in again, so
+    # the UI can show accurate copy instead of calling it optional.
+    email_verification_required: bool = False
 
 
 class UpdateProfileRequest(BaseModel):
@@ -105,6 +108,22 @@ class VerifyEmailResponse(BaseModel):
     message: str
     email: str
     email_verified: bool = True
+
+
+class ResendVerificationRequest(BaseModel):
+    """Optional body for ``POST /auth/resend-verification``.
+
+    Signed-in callers send no body. Unconfirmed users cannot sign in, so they
+    send the address they registered with instead — otherwise a user who lost
+    their session could never receive a fresh confirmation link.
+    """
+
+    email: str | None = None
+
+    @field_validator("email")
+    @classmethod
+    def _validate_email(cls, value: str | None) -> str | None:
+        return None if value is None else _clean_email(value)
 
 
 class ResendVerificationResponse(BaseModel):
