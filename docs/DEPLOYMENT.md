@@ -585,6 +585,27 @@ when you want sign-in or opt-in history.
 
    The API also creates missing tables on startup, but Alembic owns the schema
    history — run this so `alembic_version` is correct.
+
+   That same command also **locks down Supabase's Data API** (migration
+   `8f2c41d7b9a3`). Supabase publishes the `public` schema through PostgREST,
+   grants `anon`/`authenticated` full table privileges, and leaves row level
+   security *off* on tables created with SQL — so the publishable key, the one
+   Supabase tells you to ship in front-end code, can read **and write** every
+   table, including `users.password_hash` and the account-takeover tokens in
+   `password_reset_tokens`. The migration enables RLS and revokes both roles
+   (plus the matching default privileges, so future tables stay closed). This
+   API talks to Postgres directly as the table owner, and the owner bypasses
+   RLS, so nothing about the application changes. `service_role` keeps its
+   grants by design — it is a server-side credential, so rotate it if it leaks
+   rather than relying on RLS to contain it.
+
+   Verify it took effect:
+
+   ```bash
+   curl -s -o /dev/null -w '%{http_code}\n' \
+     'https://<ref>.supabase.co/rest/v1/users?select=*&limit=1' \
+     -H 'apikey: <publishable key>'   # 401 (was 200)
+   ```
 4. Restart and check:
 
    ```bash
@@ -615,7 +636,11 @@ replicas.
       cluster-wide limit, back it with a shared store or the proxy.
 - [ ] Set a strong `AUTH_SECRET_KEY` (never ship the default).
 - [ ] Enforce upload limits at the proxy level as well.
-- [ ] Run `alembic upgrade head` on deploy (metadata schema only).
+- [ ] Run `alembic upgrade head` on deploy (metadata schema only). With Supabase
+      this also closes the Data API (RLS + revoked `anon`/`authenticated`); check
+      once that the publishable key gets a `401` from `/rest/v1/`.
+- [ ] Rotate the Supabase keys if the publishable or secret key has ever been
+      shared, and keep the secret/`service_role` key off the client.
 - [ ] Schedule `TempStorage.cleanup_expired()` (runs automatically on startup
       and opportunistically; add a cron if you want a hard guarantee).
 - [ ] Confirm history/job TTLs match your privacy policy
