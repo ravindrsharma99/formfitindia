@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 
-import { IMAGE_TOOLS, PDF_TOOLS, EXCEL_TOOLS, WORD_TOOLS } from "../../constants/tools";
+import { IMAGE_TOOLS, PDF_TOOLS, EXCEL_TOOLS, WORD_TOOLS, CALCULATOR_TOOLS } from "../../constants/tools";
 
 export function Footer() {
   const year = new Date().getFullYear();
@@ -62,6 +62,20 @@ export function Footer() {
             <div className="site-footer__title">Word Tools</div>
             <ul className="site-footer__links">
               {WORD_TOOLS.slice(0, 5).map((tool) => (
+                <li key={tool.id}>
+                  {tool.status === "available" ? (
+                    <Link to={tool.path}>{tool.name}</Link>
+                  ) : (
+                    <span>{tool.name}</span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div>
+            <div className="site-footer__title">Calculators</div>
+            <ul className="site-footer__links">
+              {CALCULATOR_TOOLS.slice(0, 5).map((tool) => (
                 <li key={tool.id}>
                   {tool.status === "available" ? (
                     <Link to={tool.path}>{tool.name}</Link>

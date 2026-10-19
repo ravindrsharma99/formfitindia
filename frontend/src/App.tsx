@@ -68,6 +68,20 @@ import { JsonFormatter } from "./pages/utility/JsonFormatter";
 import { Base64Tool } from "./pages/utility/Base64Tool";
 import { TextCaseConverter } from "./pages/utility/TextCaseConverter";
 import { WordCounter } from "./pages/utility/WordCounter";
+// Calculator tools
+import { IncomeTaxCalculator } from "./pages/calculator/IncomeTax";
+import { GstCalculator } from "./pages/calculator/Gst";
+import { EmiCalculator } from "./pages/calculator/Emi";
+import { SipCalculator } from "./pages/calculator/Sip";
+import { FdCalculator } from "./pages/calculator/Fd";
+import { InterestCalculator } from "./pages/calculator/Interest";
+import { HraCalculator } from "./pages/calculator/Hra";
+import { GratuityCalculator } from "./pages/calculator/Gratuity";
+import { PpfCalculator } from "./pages/calculator/Ppf";
+import { PercentageCalculator } from "./pages/calculator/Percentage";
+import { DiscountCalculator } from "./pages/calculator/Discount";
+import { AgeCalculator } from "./pages/calculator/Age";
+import { BmiCalculator } from "./pages/calculator/Bmi";
 // Excel tools
 import { SpreadsheetEditor } from "./pages/excel/SpreadsheetEditor";
 import { SpreadsheetConverter } from "./pages/excel/SpreadsheetConverter";
@@ -107,6 +121,7 @@ export default function App() {
         <Route path="/excel" element={<CategoryPage category="excel" />} />
         <Route path="/word" element={<CategoryPage category="word" />} />
         <Route path="/ai" element={<CategoryPage category="ai" />} />
+        <Route path="/calculator" element={<CategoryPage category="calculator" />} />
         <Route path="/utility" element={<CategoryPage category="utility" />} />
         <Route path="/login" element={<AuthPage mode="login" />} />
         <Route path="/register" element={<AuthPage mode="register" />} />
@@ -182,6 +197,21 @@ export default function App() {
         <Route path="/utility/base64" element={<Base64Tool />} />
         <Route path="/utility/text-case" element={<TextCaseConverter />} />
         <Route path="/utility/word-count" element={<WordCounter />} />
+
+        {/* Calculator tools */}
+        <Route path="/calculator/income-tax" element={<IncomeTaxCalculator />} />
+        <Route path="/calculator/gst" element={<GstCalculator />} />
+        <Route path="/calculator/emi" element={<EmiCalculator />} />
+        <Route path="/calculator/sip" element={<SipCalculator />} />
+        <Route path="/calculator/fd" element={<FdCalculator />} />
+        <Route path="/calculator/interest" element={<InterestCalculator />} />
+        <Route path="/calculator/hra" element={<HraCalculator />} />
+        <Route path="/calculator/gratuity" element={<GratuityCalculator />} />
+        <Route path="/calculator/ppf" element={<PpfCalculator />} />
+        <Route path="/calculator/percentage" element={<PercentageCalculator />} />
+        <Route path="/calculator/discount" element={<DiscountCalculator />} />
+        <Route path="/calculator/age" element={<AgeCalculator />} />
+        <Route path="/calculator/bmi" element={<BmiCalculator />} />
 
         {/* Excel tools */}
         <Route path="/excel/sheets" element={<SpreadsheetEditor />} />

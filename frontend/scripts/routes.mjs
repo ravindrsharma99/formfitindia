@@ -33,6 +33,7 @@ export const STATIC_ROUTES = [
   { path: "/excel", priority: "0.8" },
   { path: "/word", priority: "0.8" },
   { path: "/ai", priority: "0.8" },
+  { path: "/calculator", priority: "0.8" },
   { path: "/utility", priority: "0.8" },
 ];
 

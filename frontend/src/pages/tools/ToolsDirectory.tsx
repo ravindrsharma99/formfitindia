@@ -130,9 +130,18 @@ export function ToolsDirectory() {
 }
 
 // Extracted helper keeps the component readable.
-type Filter = "all" | "image" | "pdf" | "excel" | "word" | "ai" | "utility";
+type Filter = "all" | "image" | "pdf" | "excel" | "word" | "ai" | "calculator" | "utility";
 
-const FILTERS: Filter[] = ["all", "image", "pdf", "excel", "word", "ai", "utility"];
+const FILTERS: Filter[] = [
+  "all",
+  "image",
+  "pdf",
+  "excel",
+  "word",
+  "ai",
+  "calculator",
+  "utility",
+];
 
 const FILTER_LABELS: Record<Filter, string> = {
   all: "All",
@@ -141,6 +150,7 @@ const FILTER_LABELS: Record<Filter, string> = {
   excel: "Excel",
   word: "Word",
   ai: "AI",
+  calculator: "Calculators",
   utility: "Utility",
 };
 

@@ -1222,7 +1222,7 @@ img {
 
 @media (min-width: 900px) {
   .site-footer__grid {
-    grid-template-columns: 2fr repeat(4, 1fr);
+    grid-template-columns: 2fr repeat(5, 1fr);
   }
   .tool-grid {
     grid-template-columns: repeat(3, 1fr);

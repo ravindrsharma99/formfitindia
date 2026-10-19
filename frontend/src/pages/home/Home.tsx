@@ -8,6 +8,7 @@ import {
   EXCEL_TOOLS,
   WORD_TOOLS,
   AI_TOOLS,
+  CALCULATOR_TOOLS,
   UTILITY_TOOLS,
 } from "../../constants/tools";
 import { useSeo } from "../../hooks/useSeo";
@@ -125,6 +126,24 @@ export function Home() {
             ))}
           </div>
         </section>
+
+        {CALCULATOR_TOOLS.length > 0 && (
+          <>
+            <AdSlot slot="home-calculator" />
+
+            <section aria-labelledby="calculator-tools-heading">
+              <div className="section-head">
+                <h2 id="calculator-tools-heading">Calculators</h2>
+                <Link to="/calculator">View all →</Link>
+              </div>
+              <div className="tool-grid">
+                {CALCULATOR_TOOLS.map((tool) => (
+                  <ToolCard key={tool.id} tool={tool} />
+                ))}
+              </div>
+            </section>
+          </>
+        )}
 
         {UTILITY_TOOLS.length > 0 && (
           <>

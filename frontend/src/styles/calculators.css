@@ -1,0 +1,224 @@
+/* ==========================================================================
+   FormFit India — calculator tools
+   Shared layout + result-card styles used by every page under /calculator.
+   ========================================================================== */
+
+/* ------------------------------ Form layout ------------------------------ */
+.calc-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  margin-top: var(--space-4);
+}
+
+/* Two columns once there is room for them. */
+@media (min-width: 620px) {
+  .calc-form--2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .calc-form--3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* A field that spans every column of a multi-column form. */
+.calc-span-all {
+  grid-column: 1 / -1;
+}
+
+/* Currency / unit suffix sitting inside an input. */
+.calc-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.calc-input-wrap > input {
+  width: 100%;
+}
+
+.calc-input-wrap__suffix {
+  position: absolute;
+  right: var(--space-3);
+  color: var(--color-text-subtle);
+  font-size: 0.85rem;
+  pointer-events: none;
+}
+
+/* Segmented toggle (regime, mode, type picks). */
+.calc-segment {
+  display: inline-flex;
+  flex-wrap: wrap;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.calc-segment__btn {
+  flex: 1 1 auto;
+  padding: 9px 14px;
+  border: 0;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.calc-segment__btn + .calc-segment__btn {
+  border-left: 1px solid var(--color-border);
+}
+
+.calc-segment__btn--on {
+  background: var(--color-primary);
+  color: #fff;
+}
+
+/* Slider + its live value, laid out on one line. */
+.calc-slider-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.calc-slider-row input[type="range"] {
+  flex: 1;
+}
+
+.calc-slider-row__value {
+  min-width: 74px;
+  text-align: right;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ------------------------------ Result card ------------------------------ */
+.calc-result {
+  margin-top: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--color-surface);
+}
+
+.calc-result__hero {
+  padding: var(--space-4) var(--space-5);
+  background: linear-gradient(135deg, var(--color-primary), #0e8a63);
+  color: #fff;
+}
+
+.calc-result__hero-label {
+  display: block;
+  font-size: 0.82rem;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  opacity: 0.9;
+}
+
+.calc-result__hero-value {
+  display: block;
+  margin-top: 2px;
+  font-size: clamp(1.6rem, 5vw, 2.1rem);
+  font-weight: 700;
+  line-height: 1.15;
+  word-break: break-word;
+}
+
+.calc-result__rows {
+  margin: 0;
+  padding: var(--space-2) var(--space-4);
+}
+
+.calc-result__row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 10px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.calc-result__row:last-child {
+  border-bottom: 0;
+}
+
+.calc-result__row dt {
+  color: var(--color-text-muted);
+  font-size: 0.9rem;
+}
+
+.calc-result__row dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.calc-result__row--strong dt,
+.calc-result__row--strong dd {
+  color: var(--color-text);
+  font-weight: 700;
+}
+
+.calc-result__hint {
+  color: var(--color-text-subtle);
+  font-size: 0.78rem;
+}
+
+.calc-result__note {
+  margin: 0;
+  padding: var(--space-2) var(--space-4) var(--space-4);
+  color: var(--color-text-subtle);
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+
+/* Simple proportional bar used by some calculators (e.g. SIP vs returns). */
+.calc-bar {
+  display: flex;
+  height: 12px;
+  margin: 0 var(--space-4) var(--space-3);
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--color-surface-alt);
+}
+
+.calc-bar__part {
+  height: 100%;
+}
+
+.calc-bar__part--a {
+  background: var(--color-primary);
+}
+
+.calc-bar__part--b {
+  background: var(--color-accent);
+}
+
+.calc-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  margin: 0 var(--space-4) var(--space-3);
+  font-size: 0.82rem;
+  color: var(--color-text-muted);
+}
+
+.calc-legend__dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border-radius: 50%;
+  vertical-align: middle;
+}
+
+.calc-legend__dot--a {
+  background: var(--color-primary);
+}
+
+.calc-legend__dot--b {
+  background: var(--color-accent);
+}

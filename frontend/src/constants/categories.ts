@@ -12,5 +12,6 @@ export const CATEGORY_META: Record<ToolCategory, { label: string; path: string }
   excel: { label: "Excel Tools", path: "/excel" },
   word: { label: "Word Tools", path: "/word" },
   ai: { label: "AI Tools", path: "/ai" },
+  calculator: { label: "Calculators", path: "/calculator" },
   utility: { label: "Utility Tools", path: "/utility" },
 };

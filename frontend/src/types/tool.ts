@@ -1,4 +1,11 @@
-export type ToolCategory = "image" | "pdf" | "excel" | "word" | "ai" | "utility";
+export type ToolCategory =
+  | "image"
+  | "pdf"
+  | "excel"
+  | "word"
+  | "ai"
+  | "calculator"
+  | "utility";
 
 export type ToolStatus = "available" | "coming-soon";
 

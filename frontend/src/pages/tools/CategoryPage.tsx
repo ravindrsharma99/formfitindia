@@ -53,6 +53,14 @@ const CATEGORY_META: Record<ToolCategory, CategoryMeta> = {
     blurb:
       "Smart tools that read your documents for you. No sign-up required.",
   },
+  calculator: {
+    label: "Calculators",
+    title: "Calculators — Free Income Tax, GST, EMI & More",
+    description:
+      "Free online calculators for India: income tax, GST, EMI, SIP, FD, HRA, gratuity, PPF, percentage, discount, age and BMI. Instant, accurate and private.",
+    blurb:
+      "Money, tax and everyday calculators that run instantly in your browser — nothing is sent to a server.",
+  },
   utility: {
     label: "Utility Tools",
     title: "Utility Tools — Email, Text & Everyday Helpers",

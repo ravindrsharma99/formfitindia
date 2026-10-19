@@ -822,6 +822,173 @@ export const TOOLS: Tool[] = [
     status: "available",
     keywords: ["word", "count", "character", "counter", "reading time", "text"],
   },
+
+  // ----------------------- Calculators -----------------------
+  {
+    id: "income-tax",
+    name: "Income Tax Calculator",
+    category: "calculator",
+    icon: "🧾",
+    shortDescription: "Estimate your income tax for the new or old regime.",
+    description:
+      "Free income tax calculator for India. Compare the new and old tax regimes for FY 2025-26, apply the standard deduction and your deductions, and see the Section 87A rebate, surcharge, cess and your effective tax rate.",
+    path: "/calculator/income-tax",
+    status: "available",
+    keywords: [
+      "income tax",
+      "tax calculator",
+      "new regime",
+      "old regime",
+      "87a",
+      "cess",
+      "surcharge",
+      "salary tax",
+    ],
+  },
+  {
+    id: "gst",
+    name: "GST Calculator",
+    category: "calculator",
+    icon: "🧮",
+    shortDescription: "Add or remove GST at any rate instantly.",
+    description:
+      "Free GST calculator. Add GST to a base amount or extract GST from an inclusive price at 0.25, 3, 5, 12, 18 or 28 percent, and split it into CGST and SGST.",
+    path: "/calculator/gst",
+    status: "available",
+    keywords: ["gst", "tax", "cgst", "sgst", "igst", "inclusive", "exclusive", "18%"],
+  },
+  {
+    id: "emi",
+    name: "EMI Calculator",
+    category: "calculator",
+    icon: "🏦",
+    shortDescription: "Work out loan EMIs, interest and total payable.",
+    description:
+      "Free EMI calculator for home, car, personal and education loans. Enter the loan amount, interest rate and tenure to see your monthly EMI, total interest and total repayment.",
+    path: "/calculator/emi",
+    status: "available",
+    keywords: ["emi", "loan", "home loan", "car loan", "interest", "repayment", "calculator"],
+  },
+  {
+    id: "sip",
+    name: "SIP Calculator",
+    category: "calculator",
+    icon: "📈",
+    shortDescription: "Project the future value of monthly SIP investments.",
+    description:
+      "Free SIP calculator for mutual funds. Enter your monthly investment, expected annual return and duration to project the maturity value, amount invested and estimated returns.",
+    path: "/calculator/sip",
+    status: "available",
+    keywords: ["sip", "mutual fund", "investment", "returns", "compounding", "wealth", "calculator"],
+  },
+  {
+    id: "fd",
+    name: "FD Calculator",
+    category: "calculator",
+    icon: "💰",
+    shortDescription: "Calculate fixed deposit maturity and interest.",
+    description:
+      "Free fixed deposit calculator. Enter your deposit, interest rate, term and compounding frequency to see the maturity amount and total interest earned.",
+    path: "/calculator/fd",
+    status: "available",
+    keywords: ["fd", "fixed deposit", "interest", "maturity", "bank", "compounding", "calculator"],
+  },
+  {
+    id: "interest",
+    name: "Interest Calculator",
+    category: "calculator",
+    icon: "💹",
+    shortDescription: "Compare simple and compound interest.",
+    description:
+      "Free simple and compound interest calculator. Enter a principal, annual rate and time period to see the interest and total amount under both methods.",
+    path: "/calculator/interest",
+    status: "available",
+    keywords: ["interest", "simple interest", "compound interest", "principal", "rate", "calculator"],
+  },
+  {
+    id: "hra",
+    name: "HRA Calculator",
+    category: "calculator",
+    icon: "🏠",
+    shortDescription: "Find your HRA exemption for the old tax regime.",
+    description:
+      "Free HRA exemption calculator. Enter your basic pay, DA, HRA and rent to compute the least of the three conditions and see your exempt and taxable HRA.",
+    path: "/calculator/hra",
+    status: "available",
+    keywords: ["hra", "house rent allowance", "exemption", "rent", "tax", "old regime", "calculator"],
+  },
+  {
+    id: "gratuity",
+    name: "Gratuity Calculator",
+    category: "calculator",
+    icon: "🎁",
+    shortDescription: "Estimate the gratuity payable on leaving a job.",
+    description:
+      "Free gratuity calculator. Enter your last drawn salary and years of service to estimate your gratuity under the Payment of Gratuity Act, including the ₹20 lakh cap.",
+    path: "/calculator/gratuity",
+    status: "available",
+    keywords: ["gratuity", "retirement", "salary", "service", "20 lakh", "calculator"],
+  },
+  {
+    id: "ppf",
+    name: "PPF Calculator",
+    category: "calculator",
+    icon: "🪙",
+    shortDescription: "Project your Public Provident Fund maturity value.",
+    description:
+      "Free PPF calculator. Enter your yearly contribution, tenure and interest rate to project the maturity value, total invested and interest earned on your Public Provident Fund.",
+    path: "/calculator/ppf",
+    status: "available",
+    keywords: ["ppf", "public provident fund", "investment", "maturity", "tax free", "calculator"],
+  },
+  {
+    id: "percentage",
+    name: "Percentage Calculator",
+    category: "calculator",
+    icon: "📊",
+    shortDescription: "Find percentages, proportions and percentage change.",
+    description:
+      "Free percentage calculator. Work out what X% of a number is, what percentage one number is of another, or the percentage increase or decrease between two values.",
+    path: "/calculator/percentage",
+    status: "available",
+    keywords: ["percentage", "percent", "increase", "decrease", "change", "proportion", "calculator"],
+  },
+  {
+    id: "discount",
+    name: "Discount Calculator",
+    category: "calculator",
+    icon: "🏷️",
+    shortDescription: "See the final price and your savings after a discount.",
+    description:
+      "Free discount calculator. Enter a marked price and discount percentage, optionally add tax, and see exactly what you pay and how much you save.",
+    path: "/calculator/discount",
+    status: "available",
+    keywords: ["discount", "sale", "price", "savings", "offer", "gst", "calculator"],
+  },
+  {
+    id: "age",
+    name: "Age Calculator",
+    category: "calculator",
+    icon: "🎂",
+    shortDescription: "Calculate exact age in years, months and days.",
+    description:
+      "Free age calculator. Enter a date of birth and a reference date to see the exact age in years, months and days, plus total months, weeks and days.",
+    path: "/calculator/age",
+    status: "available",
+    keywords: ["age", "date of birth", "dob", "birthday", "years", "calculator"],
+  },
+  {
+    id: "bmi",
+    name: "BMI Calculator",
+    category: "calculator",
+    icon: "⚖️",
+    shortDescription: "Check your body mass index and healthy weight range.",
+    description:
+      "Free BMI calculator. Enter your weight and height in centimetres or feet and inches to find your body mass index, weight category and healthy weight range.",
+    path: "/calculator/bmi",
+    status: "available",
+    keywords: ["bmi", "body mass index", "weight", "height", "health", "fitness", "calculator"],
+  },
 ];
 
 export const IMAGE_TOOLS = TOOLS.filter((t) => t.category === "image");
@@ -829,6 +996,7 @@ export const PDF_TOOLS = TOOLS.filter((t) => t.category === "pdf");
 export const EXCEL_TOOLS = TOOLS.filter((t) => t.category === "excel");
 export const WORD_TOOLS = TOOLS.filter((t) => t.category === "word");
 export const AI_TOOLS = TOOLS.filter((t) => t.category === "ai");
+export const CALCULATOR_TOOLS = TOOLS.filter((t) => t.category === "calculator");
 export const UTILITY_TOOLS = TOOLS.filter((t) => t.category === "utility");
 
 export function getToolById(id: string): Tool | undefined {

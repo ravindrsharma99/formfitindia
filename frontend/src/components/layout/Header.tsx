@@ -10,6 +10,7 @@ const NAV_LINKS = [
   { to: "/excel", label: "Excel" },
   { to: "/word", label: "Word" },
   { to: "/ai", label: "AI" },
+  { to: "/calculator", label: "Calculators" },
   { to: "/tools", label: "All Tools" },
 ] as const;
 
