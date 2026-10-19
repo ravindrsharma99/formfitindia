@@ -1,6 +1,7 @@
 """PDF processing helpers built on PyMuPDF (fitz) and pypdf."""
 from __future__ import annotations
 
+import base64
 import datetime
 import difflib
 import io
@@ -1418,5 +1419,372 @@ def render_page_thumbnails(
                 }
             )
         return thumbs
+    finally:
+        doc.close()
+
+
+# --------------------------------------------------------------------------- #
+# Manual markup
+# --------------------------------------------------------------------------- #
+#
+# The editor draws marks on top of a rendered preview and sends the whole batch
+# in one go. Geometry arrives in PDF points relative to the top-left of the page
+# *as the reader sees it*, which is exactly the area the preview image covers.
+# On a page carrying /Rotate the two coordinate spaces differ by a quarter turn,
+# so every rect and point is mapped through ``Page.derotation_matrix`` first;
+# images and text additionally need ``rotate=page.rotation`` to come out upright.
+# All of this is verified pixel-for-pixel in test_pdf_markup.py.
+
+#: (family, bold, italic) -> PyMuPDF base-14 font alias.
+_BASE14_FONTS: dict[tuple[str, bool, bool], str] = {
+    ("helvetica", False, False): "helv",
+    ("helvetica", True, False): "hebo",
+    ("helvetica", False, True): "heit",
+    ("helvetica", True, True): "hebi",
+    ("times", False, False): "tiro",
+    ("times", True, False): "tibo",
+    ("times", False, True): "tiit",
+    ("times", True, True): "tibi",
+    ("courier", False, False): "cour",
+    ("courier", True, False): "cobo",
+    ("courier", False, True): "coit",
+    ("courier", True, True): "cobi",
+}
+
+_TEXT_ALIGN = {"left": 0, "center": 1, "right": 2}
+
+#: Largest image, once decoded, that a single mark may carry.
+_MAX_MARKUP_IMAGE_BYTES = 8 * 1024 * 1024
+
+#: Smallest font size the text auto-fit will shrink to.
+_MIN_MARKUP_FONT_SIZE = 4.0
+
+
+def _markup_point(page: "fitz.Page", x: float, y: float) -> "fitz.Point":
+    """Map a point from preview space into the page's own coordinates."""
+    if page.rotation:
+        return fitz.Point(float(x), float(y)) * page.derotation_matrix
+    return fitz.Point(float(x), float(y))
+
+
+def _markup_rect(page: "fitz.Page", rect) -> "fitz.Rect":
+    """Map a preview-space rectangle into the page's own coordinates.
+
+    ``Rect(point, point)`` keeps the corners in the order given, so the result
+    is normalised — a quarter turn can swap which corner is on top.
+    """
+    left, top, right, bottom = (float(value) for value in rect)
+    first = _markup_point(page, left, top)
+    second = _markup_point(page, right, bottom)
+    return fitz.Rect(first, second).normalize()
+
+
+def _fit_inside(width: float, height: float, box: "fitz.Rect") -> "fitz.Rect":
+    """The largest centred box of the given aspect ratio that fits in `box`."""
+    if width <= 0 or height <= 0 or box.is_empty:
+        return fitz.Rect(box)
+    scale = min(box.width / width, box.height / height)
+    draw_width, draw_height = width * scale, height * scale
+    centre_x, centre_y = (box.x0 + box.x1) / 2, (box.y0 + box.y1) / 2
+    return fitz.Rect(
+        centre_x - draw_width / 2,
+        centre_y - draw_height / 2,
+        centre_x + draw_width / 2,
+        centre_y + draw_height / 2,
+    )
+
+
+def _optional_color(value: str | None) -> tuple[float, float, float] | None:
+    if value is None or not str(value).strip():
+        return None
+    return _parse_hex_color(str(value))
+
+
+def _font_alias(item) -> str:
+    bold, italic = bool(item.bold), bool(item.italic)
+    family = str(getattr(item, "font", "helvetica") or "helvetica").lower()
+    return _BASE14_FONTS.get((family, bold, italic), _BASE14_FONTS[("helvetica", bold, italic)])
+
+
+def decode_markup_image(value: str) -> tuple[bytes, int, int]:
+    """Decode a data URL (or bare base64) into ``(png_bytes, width, height)``.
+
+    The bytes are re-encoded as PNG so PyMuPDF accepts whatever the browser
+    produced and so transparent signatures stay transparent.
+    """
+    text = (value or "").strip()
+    if text.startswith("data:"):
+        header, _, body = text.partition(",")
+        if "base64" not in header:
+            raise ValidationError("Image marks must be base64 encoded.")
+        text = body
+    text = "".join(text.split())
+    if not text:
+        raise ValidationError("That image could not be read.")
+    try:
+        raw = base64.b64decode(text, validate=True)
+    except Exception as exc:  # noqa: BLE001
+        raise ValidationError("That image could not be read.") from exc
+    if not raw:
+        raise ValidationError("That image could not be read.")
+    if len(raw) > _MAX_MARKUP_IMAGE_BYTES:
+        raise ValidationError("That image is too large to place on the page.")
+    try:
+        pix = fitz.Pixmap(raw)
+    except Exception as exc:  # noqa: BLE001
+        raise ValidationError("That image could not be read.") from exc
+    if pix.colorspace is None or pix.colorspace.n > 3:
+        pix = fitz.Pixmap(fitz.csRGB, pix)
+    return pix.tobytes("png"), int(pix.width), int(pix.height)
+
+
+def _draw_markup_text(page: "fitz.Page", item) -> None:
+    box = _markup_rect(page, item.rect)
+    text = item.text or ""
+    alias = _font_alias(item)
+    color = _parse_hex_color(item.color)
+    align = _TEXT_ALIGN.get(str(item.align), 0)
+    rotate = page.rotation
+
+    size = float(item.font_size)
+    # A failed insert_textbox writes nothing at all, so shrinking and retrying on
+    # the real page is safe — and is exactly how the text auto-fits its box.
+    while True:
+        rc = page.insert_textbox(
+            box,
+            text,
+            fontsize=size,
+            fontname=alias,
+            color=color,
+            align=align,
+            rotate=rotate,
+        )
+        if rc >= 0:
+            return
+        size *= 0.92
+        if size < _MIN_MARKUP_FONT_SIZE:
+            break
+
+    # Nothing fits even at the floor: write the first line anyway so the mark is
+    # never silently dropped.
+    first_line = next((line for line in text.splitlines() if line.strip()), "")
+    if not first_line:
+        return
+    baseline = _markup_point(page, float(box.x0), float(box.y0) + size)
+    page.insert_text(
+        baseline,
+        first_line,
+        fontsize=size,
+        fontname=alias,
+        color=color,
+        rotate=rotate,
+    )
+
+
+def _draw_markup_image(page: "fitz.Page", item) -> None:
+    stream, width, height = decode_markup_image(item.image or "")
+    target = _fit_inside(width, height, fitz.Rect(*(float(v) for v in item.rect)))
+    page.insert_image(
+        _markup_rect(page, (target.x0, target.y0, target.x1, target.y1)),
+        stream=stream,
+        rotate=page.rotation,
+        overlay=True,
+    )
+
+
+def _draw_markup_freehand(page: "fitz.Page", item) -> None:
+    color = _parse_hex_color(item.color)
+    width = float(item.stroke_width)
+    points = [_markup_point(page, x, y) for x, y in (item.points or [])]
+    if not points:
+        return
+    if len(points) == 1:
+        page.draw_circle(
+            points[0],
+            max(0.8, width / 2),
+            color=None,
+            fill=color,
+            fill_opacity=float(item.stroke_opacity),
+            overlay=True,
+        )
+        return
+    shape = page.new_shape()
+    shape.draw_polyline(points)
+    shape.finish(
+        color=color,
+        width=width,
+        stroke_opacity=float(item.stroke_opacity),
+        lineCap=1,
+        lineJoin=1,
+        closePath=False,
+    )
+    shape.commit(overlay=True)
+
+
+def _draw_markup_arrow(page: "fitz.Page", item) -> None:
+    color = _parse_hex_color(item.color)
+    width = float(item.stroke_width)
+    left, top, right, bottom = (float(v) for v in item.rect)
+    start = _markup_point(page, left, top)
+    end = _markup_point(page, right, bottom)
+    span = math.hypot(end.x - start.x, end.y - start.y)
+    if span < 0.01:
+        return
+    head = min(max(6.0, width * 3.6), span)
+    angle = math.atan2(end.y - start.y, end.x - start.x)
+    spread = math.radians(24)
+    wing_a = fitz.Point(
+        end.x - head * math.cos(angle - spread),
+        end.y - head * math.sin(angle - spread),
+    )
+    wing_b = fitz.Point(
+        end.x - head * math.cos(angle + spread),
+        end.y - head * math.sin(angle + spread),
+    )
+    shape = page.new_shape()
+    shape.draw_line(start, end)
+    shape.finish(color=color, width=width, stroke_opacity=float(item.stroke_opacity))
+    shape.draw_polyline([end, wing_a, wing_b, end])
+    shape.finish(
+        color=color, fill=color, closePath=True, stroke_opacity=float(item.stroke_opacity)
+    )
+    shape.commit(overlay=True)
+
+
+def _draw_markup_shape(page: "fitz.Page", item) -> None:
+    """Rect, ellipse, whiteout, highlight, underline and strike-out."""
+    box = _markup_rect(page, item.rect)
+    stroke = _optional_color(getattr(item, "color", None))
+    fill = _optional_color(getattr(item, "fill", None))
+    width = float(item.stroke_width)
+    stroke_opacity = float(item.stroke_opacity)
+    fill_opacity = float(item.fill_opacity)
+
+    if item.kind == "whiteout":
+        page.draw_rect(box, color=None, fill=(1.0, 1.0, 1.0), overlay=True)
+        return
+
+    if stroke is None and fill is None:
+        stroke = (0.0, 0.0, 0.0)
+
+    if item.kind == "ellipse":
+        page.draw_oval(
+            box,
+            color=stroke,
+            fill=fill,
+            width=width,
+            stroke_opacity=stroke_opacity,
+            fill_opacity=fill_opacity,
+            overlay=True,
+        )
+    elif item.kind == "rect":
+        page.draw_rect(
+            box,
+            color=stroke,
+            fill=fill,
+            width=width,
+            stroke_opacity=stroke_opacity,
+            fill_opacity=fill_opacity,
+            overlay=True,
+        )
+    elif item.kind == "highlight":
+        page.draw_rect(
+            box,
+            color=None,
+            fill=fill or stroke,
+            fill_opacity=fill_opacity,
+            overlay=True,
+        )
+    else:
+        # Direction and edge both matter for these three, so map the *drawn* edge
+        # rather than the normalised rect: a quarter turn would otherwise put the
+        # line on the wrong side of the box.
+        left, top, right, bottom = (float(v) for v in item.rect)
+        if item.kind == "line":
+            pairs = ((left, top), (right, bottom))
+        elif item.kind == "underline":
+            pairs = ((left, bottom), (right, bottom))
+        else:  # strikeout
+            middle = (top + bottom) / 2
+            pairs = ((left, middle), (right, middle))
+        page.draw_line(
+            _markup_point(page, *pairs[0]),
+            _markup_point(page, *pairs[1]),
+            color=stroke or (0.0, 0.0, 0.0),
+            width=width,
+            stroke_opacity=stroke_opacity,
+            overlay=True,
+        )
+
+
+def _draw_markup_link(page: "fitz.Page", item) -> None:
+    box = _markup_rect(page, item.rect)
+    if box.is_empty:
+        return
+    url = (getattr(item, "url", None) or "").strip()
+    if url:
+        if "@" in url and "://" not in url and not url.startswith("mailto:"):
+            url = f"mailto:{url}"
+        elif "://" not in url and not url.startswith("mailto:"):
+            url = f"https://{url}"
+        page.insert_link({"kind": fitz.LINK_URI, "from": box, "uri": url})
+        return
+    target = getattr(item, "link_page", None)
+    if target is None:
+        return
+    index = max(1, min(page.parent.page_count, int(target))) - 1
+    page.insert_link({"kind": fitz.LINK_GOTO, "from": box, "page": index})
+
+
+def _draw_markup_item(page: "fitz.Page", item) -> None:
+    kind = item.kind
+    if kind == "text":
+        _draw_markup_text(page, item)
+    elif kind == "image":
+        _draw_markup_image(page, item)
+    elif kind == "freehand":
+        _draw_markup_freehand(page, item)
+    elif kind == "arrow":
+        _draw_markup_arrow(page, item)
+    elif kind == "link":
+        _draw_markup_link(page, item)
+    else:
+        _draw_markup_shape(page, item)
+
+
+def apply_markup(name: str, data: bytes, items) -> bytes:
+    """Burn a batch of marks into the document and return the new PDF."""
+    validate_pdf_bytes(data, filename=name)
+    batch = list(items)
+    if not batch:
+        raise ValidationError("Add at least one mark before applying your changes.")
+
+    doc = _open_doc(name, data)
+    try:
+        total = doc.page_count
+        if total == 0:
+            raise ProcessingError("The PDF has no pages.")
+        for number in sorted({int(item.page) for item in batch}):
+            if number < 1 or number > total:
+                raise ValidationError(
+                    f"Page {number} is out of range (this PDF has {total} page(s))."
+                )
+        for item in batch:
+            _draw_markup_item(doc[int(item.page) - 1], item)
+        return _write_doc(doc, garbage=3, deflate=True)
+    finally:
+        doc.close()
+
+
+def page_box(name: str, data: bytes, page: int = 1) -> tuple[float, float]:
+    """Width and height, in points, of a page as a reader sees it."""
+    validate_pdf_bytes(data, filename=name)
+    doc = _open_doc(name, data)
+    try:
+        if doc.page_count == 0:
+            raise ProcessingError("The PDF has no pages.")
+        index = max(1, min(doc.page_count, int(page))) - 1
+        rect = doc[index].rect
+        return float(rect.width), float(rect.height)
     finally:
         doc.close()

@@ -12,9 +12,11 @@ import zipfile
 
 from fastapi import APIRouter, File, Form, UploadFile
 from fastapi.responses import Response
+from pydantic import ValidationError as PydanticValidationError
 
 from app.core.exceptions import ValidationError
 from app.schemas.common import ProcessingResult
+from app.schemas.markup import MarkupPayload
 from app.schemas.pdf_extras import PdfBookmark, PdfBookmarksResult, PdfCompareResult
 from app.services import pdf_service
 from app.utils.uploads import read_upload
@@ -102,13 +104,18 @@ async def pdf_preview(
     name = file.filename or "file.pdf"
     info = pdf_service.pdf_info(name, data)
     png = pdf_service.render_page_preview(name, data, page=page, dpi=dpi)
+    width, height = pdf_service.page_box(name, data, page=page)
     return Response(
         content=png,
         media_type="image/png",
         headers={
             "Content-Disposition": 'inline; filename="preview.png"',
             "X-Page-Count": str(info["page_count"]),
-            "Access-Control-Expose-Headers": "X-Page-Count",
+            # Page size as the reader sees it, so an overlay can convert screen
+            # pixels into PDF points exactly (see the manual markup editor).
+            "X-Page-Width": f"{width:.4f}",
+            "X-Page-Height": str(round(height, 4)),
+            "Access-Control-Expose-Headers": "X-Page-Count, X-Page-Width, X-Page-Height",
         },
     )
 
@@ -710,3 +717,42 @@ async def bookmarks(
 
     out = pdf_service.set_bookmarks(name, data, parsed)
     return _pdf_response(out, "formfit-bookmarks.pdf")
+
+
+# --------------------------------------------------------------------------- #
+# Manual markup
+# --------------------------------------------------------------------------- #
+
+#: Upper bound on the mark-up payload, to keep a huge batch from being parsed.
+_MAX_MARKUP_PAYLOAD = 16 * 1024 * 1024
+
+
+def _markup_message(exc: PydanticValidationError) -> str:
+    """Turn the first schema complaint into something a person can act on."""
+    errors = exc.errors()
+    if not errors:
+        return "Those changes could not be read."
+    message = str(errors[0].get("msg") or "").strip()
+    for prefix in ("Value error, ", "Assertion failed, "):
+        if message.startswith(prefix):
+            return message[len(prefix) :].strip()
+    return "Those changes could not be read. Please check the marks and try again."
+
+
+@router.post("/markup")
+async def markup_pdf(file: UploadFile = File(...), payload: str = Form(...)):
+    """Burn a batch of hand-placed marks into a PDF.
+
+    ``payload`` is JSON: ``{"items": [...]}``, where each item is a text, image,
+    shape, highlight, freehand or link mark positioned in PDF points relative to
+    the top-left of the page as the reader sees it.
+    """
+    data = await read_upload(file)
+    if len(payload) > _MAX_MARKUP_PAYLOAD:
+        raise ValidationError("That is more markup than can be applied in one go.")
+    try:
+        batch = MarkupPayload.model_validate_json(payload)
+    except PydanticValidationError as exc:
+        raise ValidationError(_markup_message(exc)) from exc
+    out = pdf_service.apply_markup(file.filename or "file.pdf", data, batch.items)
+    return _pdf_response(out, "formfit-edited.pdf")
