@@ -1,0 +1,542 @@
+/* ==========================================================================
+   FormFit India — PDF markup editor
+   The on-page markup canvas, its tool palette/inspector and the signature
+   modal used by `/pdf/editor`. The canvas sits inside the preview's overlay,
+   which is already absolutely positioned over the rendered page.
+   ========================================================================== */
+
+/* ------------------------------ Canvas ------------------------------ */
+.pdf-markup {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.pdf-markup__svg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: visible;
+}
+
+/* A placed mark. Positioned in pixels derived from fractional geometry. */
+.pdf-markup__mark {
+  position: absolute;
+  box-sizing: border-box;
+}
+
+.pdf-markup__mark--selected {
+  outline: 1.5px solid var(--color-primary);
+  outline-offset: 1px;
+}
+
+.pdf-markup__img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.pdf-markup__text {
+  display: block;
+  width: 100%;
+  line-height: 1.25;
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.pdf-markup__text--placeholder {
+  font-style: italic;
+}
+
+.pdf-markup__fill {
+  position: absolute;
+  inset: 0;
+}
+
+.pdf-markup__stroke {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+}
+
+.pdf-markup__rule {
+  position: absolute;
+  left: 0;
+  right: 0;
+}
+
+.pdf-markup__link {
+  position: absolute;
+  inset: 0;
+  border: 1.5px dashed var(--color-primary);
+  background: rgba(11, 110, 79, 0.06);
+  border-radius: 2px;
+}
+
+/* Inline text editor shown while a text mark is being written. */
+.pdf-markup__editor {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  border: 1.5px solid var(--color-primary);
+  background: rgba(255, 255, 255, 0.96);
+  line-height: 1.25;
+  font-family: Helvetica, Arial, sans-serif;
+  resize: none;
+  outline: none;
+}
+
+/* Live preview while dragging out a new box. */
+.pdf-markup__draft {
+  position: absolute;
+  border: 1.5px dashed currentColor;
+  background: rgba(11, 110, 79, 0.08);
+  border-radius: 2px;
+  pointer-events: none;
+}
+
+/* Resize / endpoint handles for the selected mark. */
+.pdf-markup__handle {
+  position: absolute;
+  width: 11px;
+  height: 11px;
+  margin: -5.5px 0 0 -5.5px;
+  border-radius: 50%;
+  background: #fff;
+  border: 2px solid var(--color-primary);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
+  z-index: 2;
+}
+
+.pdf-markup__handle--nw { cursor: nwse-resize; }
+.pdf-markup__handle--ne { cursor: nesw-resize; }
+.pdf-markup__handle--sw { cursor: nesw-resize; }
+.pdf-markup__handle--se { cursor: nwse-resize; }
+.pdf-markup__handle--end { cursor: grab; }
+
+/* ------------------------------ Tool palette ------------------------------ */
+.mk-palette {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: var(--space-3);
+}
+
+.mk-palette__btn {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 58px;
+  padding: 7px 6px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.mk-palette__btn:hover:not(:disabled) {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+.mk-palette__btn--active {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+
+.mk-palette__btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.mk-palette__icon {
+  font-size: 1.05rem;
+  line-height: 1;
+}
+
+.mk-palette__label {
+  font-size: 0.66rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+/* ------------------------------ Inspector ------------------------------ */
+.mk-inspector {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  padding: var(--space-3);
+}
+
+.mk-inspector__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.mk-inspector__count {
+  color: var(--color-text-subtle);
+  font-size: 0.78rem;
+}
+
+.mk-inspector__hint {
+  margin: 6px 0 0;
+  color: var(--color-text-muted);
+  font-size: 0.82rem;
+}
+
+.mk-inspector__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.mk-inspector__row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.mk-inspector__row--inline {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  grid-column: 1 / -1;
+}
+
+.mk-inspector__row > label {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+.mk-inspector__grid .mk-inspector__row--inline > label {
+  margin-right: auto;
+}
+
+.mk-inspector__val {
+  font-weight: 500;
+  color: var(--color-text-subtle);
+}
+
+.mk-inspector__actions {
+  margin-top: var(--space-3);
+}
+
+.mk-inspector input[type="color"] {
+  width: 100%;
+  height: 34px;
+  padding: 2px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  cursor: pointer;
+}
+
+.mk-inspector input[type="text"],
+.mk-inspector input[type="number"],
+.mk-inspector select,
+.mk-inspector textarea {
+  width: 100%;
+  padding: 7px 9px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: 0.86rem;
+  font-family: inherit;
+}
+
+.mk-inspector input[type="range"] {
+  width: 100%;
+}
+
+.mk-fill {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.mk-fill input[type="color"] {
+  flex: 1;
+}
+
+.mk-toggle {
+  min-width: 34px;
+  height: 32px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.mk-toggle--on {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+
+.mk-segment {
+  display: inline-flex;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.mk-segment__btn {
+  width: 34px;
+  height: 32px;
+  border: 0;
+  background: var(--color-surface);
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.mk-segment__btn + .mk-segment__btn {
+  border-left: 1px solid var(--color-border);
+}
+
+.mk-segment__btn--on {
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+
+/* ------------------------------ Editor extras ------------------------------ */
+/* Segmented switch between page operations and the markup canvas. */
+.mk-mode {
+  display: inline-flex;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  margin-bottom: var(--space-3);
+}
+
+.mk-mode__btn {
+  padding: 8px 16px;
+  border: 0;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mk-mode__btn + .mk-mode__btn {
+  border-left: 1px solid var(--color-border);
+}
+
+.mk-mode__btn--on {
+  background: var(--color-primary);
+  color: #fff;
+}
+
+.mk-banner {
+  margin: 0 0 var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--color-accent-soft);
+  color: var(--color-text);
+  font-size: 0.82rem;
+}
+
+/* ------------------------------ Signature modal ------------------------------ */
+.sigpad__scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4);
+  background: rgba(15, 20, 28, 0.55);
+}
+
+.sigpad {
+  width: min(560px, 100%);
+  background: var(--color-surface);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+  overflow: hidden;
+  max-height: 92vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.sigpad__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.sigpad__head h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.sigpad__close {
+  border: 0;
+  background: none;
+  font-size: 1rem;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.sigpad__tabs {
+  display: flex;
+  gap: 6px;
+  padding: var(--space-3) var(--space-4) 0;
+}
+
+.sigpad__tab {
+  padding: 7px 12px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sigpad__tab--active {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+
+.sigpad__body {
+  padding: var(--space-4);
+}
+
+.sigpad__canvas {
+  display: block;
+  width: 100%;
+  border: 1.5px dashed var(--color-border-strong);
+  border-radius: var(--radius);
+  background:
+    linear-gradient(#fff, #fff) padding-box,
+    repeating-linear-gradient(0deg, transparent, transparent 27px, #eef1f5 28px);
+  touch-action: none;
+}
+
+.sigpad__type {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.sigpad__type input {
+  padding: 10px 12px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  font-size: 1rem;
+}
+
+.sigpad__type-preview {
+  padding: var(--space-4);
+  border: 1.5px dashed var(--color-border-strong);
+  border-radius: var(--radius);
+  text-align: center;
+  font-size: 2.4rem;
+  font-family: "Segoe Script", "Bradley Hand", "Snell Roundhand", cursive;
+  color: #12203a;
+  min-height: 96px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sigpad__upload {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: var(--space-6) var(--space-4);
+  border: 1.5px dashed var(--color-border-strong);
+  border-radius: var(--radius);
+  text-align: center;
+  cursor: pointer;
+  color: var(--color-text-muted);
+}
+
+.sigpad__upload:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+.sigpad__upload input {
+  display: none;
+}
+
+.sigpad__upload span[aria-hidden] {
+  font-size: 2rem;
+}
+
+.sigpad__upload small {
+  color: var(--color-text-subtle);
+}
+
+.sigpad__error {
+  margin: 0 var(--space-4);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+  font-size: 0.84rem;
+}
+
+.sigpad__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-top: 1px solid var(--color-border);
+}
+
+.sigpad__foot-actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+/* ------------------------------ Small screens ------------------------------ */
+@media (max-width: 560px) {
+  .mk-palette__btn {
+    min-width: 52px;
+  }
+
+  .mk-inspector__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sigpad__foot {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+
+  .sigpad__foot-actions {
+    justify-content: stretch;
+  }
+
+  .sigpad__foot-actions .btn {
+    flex: 1;
+  }
+}

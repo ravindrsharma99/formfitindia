@@ -1,18 +1,32 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
+import { MarkupLayer } from "../../components/pdf/MarkupLayer";
+import { MarkupInspector, MarkupPalette } from "../../components/pdf/MarkupTools";
 import { PdfPageGrid } from "../../components/pdf/PdfPageGrid";
 import { PdfPreview } from "../../components/pdf/PdfPreview";
 import { formatPageSpec, parsePageSpec } from "../../components/pdf/pageSpec";
+import { SignaturePad } from "../../components/pdf/SignaturePad";
 import { usePdfThumbnails, type PdfThumbnail } from "../../components/pdf/usePdfThumbnails";
 import { ToolLayout } from "../../components/tools/ToolLayout";
 import { DropZone } from "../../components/ui/DropZone";
 import { ProgressBar } from "../../components/ui/ProgressBar";
 import { ACCEPTED_PDF_TYPES, getToolById } from "../../constants/tools";
 import { useFileSelection } from "../../hooks/useFileSelection";
+import {
+  DEFAULT_STYLE,
+  buildPayload,
+  styleForTool,
+  toolToKind,
+  type MarkupMark,
+  type MarkupStyle,
+  type MarkupTool,
+  type PageBox,
+} from "../../lib/pdfMarkup";
 import { ApiError, downloadBlob, postForFile } from "../../utils/api";
 import { cx } from "../../utils/cx";
 import { formatBytes } from "../../utils/format";
 import "../../styles/pdf-editor.css";
+import "../../styles/pdf-markup.css";
 
 const TOOL = getToolById("pdf-editor")!;
 
@@ -20,6 +34,7 @@ const TOOL = getToolById("pdf-editor")!;
 const EDITOR_STAGE_HEIGHT = 760;
 
 type EditorTool = "rotate" | "delete" | "reorder" | "extract";
+type EditorMode = "pages" | "markup";
 
 /** One applied change: the document it produced, plus a label for the log. */
 interface Step {
@@ -59,8 +74,9 @@ const INFO = [
     title: "How the editor works",
     items: [
       "Open one PDF — it becomes a working copy that lives only in your browser.",
-      "Pick a tool, mark the pages, then apply the change.",
-      "Changes stack up and every one can be undone or redone.",
+      "Use Pages to reorder, rotate, delete or extract pages.",
+      "Switch to Markup to add text, images, signatures, shapes, highlights and links by hand.",
+      "Every applied change stacks up and can be undone or redone.",
       "Download the finished document whenever you are ready.",
     ],
   },
@@ -75,10 +91,11 @@ const INFO = [
 ];
 
 /**
- * A manual, page-by-page PDF editor. Every action is applied to a browser-held
- * working copy by calling one of the stateless PDF endpoints and swapping the
- * returned file back in as the new working copy, so changes stack up (with undo
- * and redo) and nothing is ever persisted server-side.
+ * A manual PDF editor. The **Pages** mode stacks structural edits (rotate,
+ * delete, reorder, extract) by posting the browser-held working copy to a
+ * stateless endpoint and swapping the result back in. The **Markup** mode keeps
+ * a batch of hand-placed marks in the browser, drawn live over the preview, and
+ * burns them all in with one `POST /pdf/markup` when the user applies.
  *
  * The stack of applied steps *is* the source of truth for the working document:
  * it is either the chosen file or the file produced by the last applied step,
@@ -91,6 +108,7 @@ export function PdfEditor() {
   const [applied, setApplied] = useState<Step[]>([]);
   const [undone, setUndone] = useState<Step[]>([]);
   const [tool, setTool] = useState<EditorTool>("rotate");
+  const [mode, setMode] = useState<EditorMode>("pages");
   const [degrees, setDegrees] = useState(90);
   const [pages, setPages] = useState("");
   const [order, setOrder] = useState<number[]>([]);
@@ -98,6 +116,17 @@ export function PdfEditor() {
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState<string | null>(null);
+
+  // ---- markup state ----
+  const [marks, setMarks] = useState<MarkupMark[]>([]);
+  const [markupTool, setMarkupTool] = useState<MarkupTool>("select");
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [mkStyle, setMkStyle] = useState<MarkupStyle>(DEFAULT_STYLE);
+  const [pendingImage, setPendingImage] = useState<string | null>(null);
+  const [pageBoxes, setPageBoxes] = useState<Record<number, PageBox>>({});
+  const [signatureOpen, setSignatureOpen] = useState(false);
+
+  const imageInputRef = useRef<HTMLInputElement | null>(null);
 
   const working = applied.length > 0 ? applied[applied.length - 1].file : sourceFile;
 
@@ -130,6 +159,12 @@ export function PdfEditor() {
       .filter((page): page is PdfThumbnail => Boolean(page));
   }, [tool, order, thumbs.pages, byPage]);
 
+  const marksForPage = useMemo(() => marks.filter((mark) => mark.page === viewPage), [marks, viewPage]);
+  const selectedMark = useMemo(
+    () => marks.find((mark) => mark.id === selectedId) ?? null,
+    [marks, selectedId],
+  );
+
   // Start a fresh editor session whenever a different source file is chosen.
   useEffect(() => {
     setApplied([]);
@@ -138,13 +173,28 @@ export function PdfEditor() {
     setOrder([]);
     setViewPage(1);
     setError(null);
+    setMode("pages");
+    setMarks([]);
+    setSelectedId(null);
+    setPendingImage(null);
+    setPageBoxes({});
+    setMarkupTool("select");
   }, [sourceFile]);
 
   // A new working copy invalidates the pending order and can shrink the document.
+  // Pending markup is dropped too — it belonged to the previous document.
   useEffect(() => {
     setOrder(pageCount > 0 ? Array.from({ length: pageCount }, (_, index) => index + 1) : []);
     setViewPage((current) => (pageCount > 0 ? Math.min(Math.max(1, current), pageCount) : 1));
   }, [pageCount, working]);
+
+  // Undo/redo/reset (or any applied edit) swaps the working copy, so pending
+  // marks drawn against the old copy no longer apply.
+  useEffect(() => {
+    setMarks([]);
+    setSelectedId(null);
+    setPendingImage(null);
+  }, [working]);
 
   async function applyEdit(path: string, fields: Record<string, string>, label: string) {
     if (!working || busy) return;
@@ -168,6 +218,10 @@ export function PdfEditor() {
       setUndone([]);
       // The next change renumbers pages, so the old selection no longer applies.
       setPages("");
+      // Marks are now part of the document (or the structure changed under them).
+      setMarks([]);
+      setSelectedId(null);
+      setPendingImage(null);
     } catch (err) {
       setError(
         err instanceof ApiError ? err.message : "Could not apply that change. Please try again.",
@@ -221,7 +275,7 @@ export function PdfEditor() {
     });
   }
 
-  function handleApply() {
+  function handleApplyPages() {
     if (tool === "rotate") {
       void applyEdit(
         "/api/v1/pdf/rotate",
@@ -237,10 +291,65 @@ export function PdfEditor() {
     }
   }
 
+  // ---- markup handlers ----
+
+  function handlePageInfo(info: { page: number; width: number; height: number } | null) {
+    if (!info) return;
+    setPageBoxes((prev) => ({ ...prev, [info.page]: { width: info.width, height: info.height } }));
+  }
+
+  function createMark(mark: MarkupMark) {
+    setMarks((prev) => [...prev, mark]);
+    // An attached image is consumed once placed — the next one is a fresh pick.
+    if (mark.kind === "image") setPendingImage(null);
+  }
+
+  function updateMark(id: string, patch: Partial<MarkupMark>) {
+    setMarks((prev) => prev.map((mark) => (mark.id === id ? { ...mark, ...patch } : mark)));
+  }
+
+  function deleteMark(id: string) {
+    setMarks((prev) => prev.filter((mark) => mark.id !== id));
+    setSelectedId((current) => (current === id ? null : current));
+  }
+
+  function handleMarkupToolChange(next: MarkupTool) {
+    setMarkupTool(next);
+    setSelectedId(null);
+    setMkStyle((prev) => ({ ...prev, ...styleForTool(next) }));
+    if (next === "image" && !pendingImage) imageInputRef.current?.click();
+    else if (next === "signature" && !pendingImage) setSignatureOpen(true);
+  }
+
+  function requestImage() {
+    if (markupTool === "signature") setSignatureOpen(true);
+    else imageInputRef.current?.click();
+  }
+
+  function handleImageFile(file: File) {
+    const reader = new FileReader();
+    reader.onload = () => setPendingImage(String(reader.result ?? "") || null);
+    reader.onerror = () => setError("That image could not be read.");
+    reader.readAsDataURL(file);
+  }
+
+  function handleApplyMarkup() {
+    const payload = buildPayload(marks, pageBoxes);
+    if (payload.items.length === 0) {
+      setError("Add at least one mark to the page first.");
+      return;
+    }
+    void applyEdit(
+      "/api/v1/pdf/markup",
+      { payload: JSON.stringify(payload) },
+      `Added ${payload.items.length} mark${payload.items.length === 1 ? "" : "s"}`,
+    );
+  }
+
   const activeTool = EDITOR_TOOLS.find((item) => item.id === tool)!;
 
   /** Why "Apply" is unavailable right now, or null when it can run. */
-  const blocked =
+  const pagesBlocked =
     pageCount === 0
       ? "Waiting for the document to load…"
       : outOfRange.length > 0
@@ -254,6 +363,10 @@ export function PdfEditor() {
               : tool === "reorder" && !orderChanged
                 ? "Move some pages with ◀ ▶ below to change the order first."
                 : null;
+
+  const markupBlocked = marks.length === 0 ? "Add at least one mark to the page first." : null;
+
+  const blocked = mode === "markup" ? markupBlocked : pagesBlocked;
 
   const pagesHelp: Record<EditorTool, string> = {
     rotate: "Leave blank to rotate every page. You can also type a list, e.g. 1,3,5-7.",
@@ -288,6 +401,17 @@ export function PdfEditor() {
           ? `Keep ${marked.length} page${marked.length === 1 ? "" : "s"}`
           : "Apply new order";
 
+  const markupApplyLabel = `Apply ${marks.length} mark${marks.length === 1 ? "" : "s"}`;
+
+  const markupHint =
+    markupTool === "select"
+      ? "Click a mark to select it — drag to move it, use the corner handles to resize, press Delete to remove it."
+      : toolToKind(markupTool) === "image" || markupTool === "signature"
+        ? pendingImage
+          ? "Click or drag on the page to place it."
+          : "Pick an image, then click the page to place it."
+        : "Drag on the page to draw. Adjust colour, weight and more on the right.";
+
   const downloadName =
     applied.length === 0
       ? (sourceFile?.name ?? "document.pdf")
@@ -318,6 +442,29 @@ export function PdfEditor() {
           )}
         </>
       )}
+
+      {/* Hidden picker for the Add-image tool. */}
+      <input
+        ref={imageInputRef}
+        type="file"
+        accept="image/*"
+        style={{ display: "none" }}
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          if (file) handleImageFile(file);
+          event.target.value = "";
+        }}
+      />
+
+      <SignaturePad
+        open={signatureOpen}
+        onCancel={() => setSignatureOpen(false)}
+        onDone={(dataUrl) => {
+          setPendingImage(dataUrl);
+          setSignatureOpen(false);
+          setMarkupTool("signature");
+        }}
+      />
 
       {working && (
         <>
@@ -383,155 +530,254 @@ export function PdfEditor() {
               <PdfPreview
                 file={working}
                 page={viewPage}
-                rotation={tool === "rotate" ? degrees : 0}
+                rotation={mode === "pages" && tool === "rotate" ? degrees : 0}
                 maxStageHeight={EDITOR_STAGE_HEIGHT}
+                onPageInfo={handlePageInfo}
+                overlay={
+                  mode === "markup" ? (
+                    <MarkupLayer
+                      marks={marksForPage}
+                      page={viewPage}
+                      pageBox={pageBoxes[viewPage] ?? null}
+                      tool={markupTool}
+                      style={mkStyle}
+                      selectedId={selectedId}
+                      pendingImage={pendingImage}
+                      interactive={!busy}
+                      onSelect={setSelectedId}
+                      onCreate={createMark}
+                      onUpdate={updateMark}
+                      onDelete={deleteMark}
+                      onRequestImage={requestImage}
+                    />
+                  ) : undefined
+                }
               />
               <p className="field__help" style={{ marginTop: 8 }}>
-                Click a thumbnail below to jump to that page. When rotating, the shown page
-                previews the angle.
+                {mode === "markup"
+                  ? "Click a thumbnail below to switch pages. Your marks stay pending until you apply them."
+                  : "Click a thumbnail below to jump to that page. When rotating, the shown page previews the angle."}
               </p>
             </div>
 
             <div className="pdf-live-editor__controls">
-              <div className="pdf-editor__tools" role="group" aria-label="Choose an editing tool">
-                {EDITOR_TOOLS.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    className={cx(
-                      "pdf-editor__tool",
-                      tool === item.id && "pdf-editor__tool--active",
-                    )}
-                    aria-pressed={tool === item.id}
-                    onClick={() => setTool(item.id)}
-                    disabled={busy}
-                  >
-                    <span aria-hidden="true">{item.icon}</span> {item.label}
-                  </button>
-                ))}
+              <div className="mk-mode" role="group" aria-label="Editor mode">
+                <button
+                  type="button"
+                  className={cx("mk-mode__btn", mode === "pages" && "mk-mode__btn--on")}
+                  aria-pressed={mode === "pages"}
+                  disabled={busy}
+                  onClick={() => {
+                    setMode("pages");
+                    setSelectedId(null);
+                  }}
+                >
+                  📄 Pages
+                </button>
+                <button
+                  type="button"
+                  className={cx("mk-mode__btn", mode === "markup" && "mk-mode__btn--on")}
+                  aria-pressed={mode === "markup"}
+                  disabled={busy}
+                  onClick={() => setMode("markup")}
+                >
+                  ✏️ Markup
+                </button>
               </div>
-              <p className="field__help">{activeTool.hint}</p>
 
-              <div className="field-grid field-grid--2">
-                {tool === "rotate" && (
-                  <div className="field">
-                    <label htmlFor="pe-angle">Angle</label>
-                    <select
-                      id="pe-angle"
-                      value={degrees}
-                      onChange={(event) => setDegrees(Number(event.target.value))}
-                      disabled={busy}
-                    >
-                      <option value={90}>90° clockwise</option>
-                      <option value={180}>180°</option>
-                      <option value={270}>270° clockwise</option>
-                    </select>
+              {mode === "pages" && (
+                <>
+                  <div className="pdf-editor__tools" role="group" aria-label="Choose an editing tool">
+                    {EDITOR_TOOLS.map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        className={cx(
+                          "pdf-editor__tool",
+                          tool === item.id && "pdf-editor__tool--active",
+                        )}
+                        aria-pressed={tool === item.id}
+                        onClick={() => setTool(item.id)}
+                        disabled={busy}
+                      >
+                        <span aria-hidden="true">{item.icon}</span> {item.label}
+                      </button>
+                    ))}
                   </div>
-                )}
+                  <p className="field__help">{activeTool.hint}</p>
 
-                {tool !== "reorder" && (
-                  <div className="field">
-                    <label htmlFor="pe-pages">
-                      {tool === "delete"
-                        ? "Pages to delete"
-                        : tool === "extract"
-                          ? "Pages to keep"
-                          : "Pages to rotate"}
-                    </label>
-                    <input
-                      id="pe-pages"
-                      type="text"
-                      inputMode="numeric"
-                      placeholder="e.g. 1,3,5-7"
-                      value={pages}
-                      onChange={(event) => setPages(event.target.value)}
-                      disabled={busy}
-                    />
-                    <span className="field__help">{pagesHelp[tool]}</span>
+                  <div className="field-grid field-grid--2">
+                    {tool === "rotate" && (
+                      <div className="field">
+                        <label htmlFor="pe-angle">Angle</label>
+                        <select
+                          id="pe-angle"
+                          value={degrees}
+                          onChange={(event) => setDegrees(Number(event.target.value))}
+                          disabled={busy}
+                        >
+                          <option value={90}>90° clockwise</option>
+                          <option value={180}>180°</option>
+                          <option value={270}>270° clockwise</option>
+                        </select>
+                      </div>
+                    )}
+
+                    {tool !== "reorder" && (
+                      <div className="field">
+                        <label htmlFor="pe-pages">
+                          {tool === "delete"
+                            ? "Pages to delete"
+                            : tool === "extract"
+                              ? "Pages to keep"
+                              : "Pages to rotate"}
+                        </label>
+                        <input
+                          id="pe-pages"
+                          type="text"
+                          inputMode="numeric"
+                          placeholder="e.g. 1,3,5-7"
+                          value={pages}
+                          onChange={(event) => setPages(event.target.value)}
+                          disabled={busy}
+                        />
+                        <span className="field__help">{pagesHelp[tool]}</span>
+                        <div className="pdf-editor__quick">
+                          <button
+                            type="button"
+                            className="pdf-editor__quick-btn"
+                            onClick={() =>
+                              setPages(
+                                formatPageSpec(
+                                  Array.from({ length: pageCount }, (_, index) => index + 1),
+                                ),
+                              )
+                            }
+                            disabled={busy || pageCount === 0}
+                          >
+                            Select all
+                          </button>
+                          <button
+                            type="button"
+                            className="pdf-editor__quick-btn"
+                            onClick={() => setPages("")}
+                            disabled={busy || pages === ""}
+                          >
+                            Clear
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {tool === "reorder" && orderChanged && (
                     <div className="pdf-editor__quick">
                       <button
                         type="button"
                         className="pdf-editor__quick-btn"
                         onClick={() =>
-                          setPages(
-                            formatPageSpec(
-                              Array.from({ length: pageCount }, (_, index) => index + 1),
-                            ),
-                          )
+                          setOrder(Array.from({ length: pageCount }, (_, index) => index + 1))
                         }
-                        disabled={busy || pageCount === 0}
+                        disabled={busy}
                       >
-                        Select all
+                        Undo order changes
                       </button>
                       <button
                         type="button"
                         className="pdf-editor__quick-btn"
-                        onClick={() => setPages("")}
-                        disabled={busy || pages === ""}
+                        onClick={() => setOrder([...order].reverse())}
+                        disabled={busy}
                       >
-                        Clear
+                        Reverse order
                       </button>
                     </div>
-                  </div>
-                )}
-              </div>
+                  )}
 
-              {tool === "reorder" && orderChanged && (
-                <div className="pdf-editor__quick">
-                  <button
-                    type="button"
-                    className="pdf-editor__quick-btn"
-                    onClick={() =>
-                      setOrder(Array.from({ length: pageCount }, (_, index) => index + 1))
-                    }
-                    disabled={busy}
-                  >
-                    Undo order changes
-                  </button>
-                  <button
-                    type="button"
-                    className="pdf-editor__quick-btn"
-                    onClick={() => setOrder([...order].reverse())}
-                    disabled={busy}
-                  >
-                    Reverse order
-                  </button>
-                </div>
+                  <div className="btn-row">
+                    <button
+                      type="button"
+                      className="btn btn--primary"
+                      onClick={handleApplyPages}
+                      disabled={busy || blocked !== null}
+                    >
+                      {busy ? "Applying…" : applyLabel}
+                    </button>
+                  </div>
+                </>
               )}
 
-              <div className="btn-row">
-                <button
-                  type="button"
-                  className="btn btn--primary"
-                  onClick={handleApply}
-                  disabled={busy || blocked !== null}
-                >
-                  {busy ? "Applying…" : applyLabel}
-                </button>
-              </div>
+              {mode === "markup" && (
+                <>
+                  <MarkupPalette
+                    tool={markupTool}
+                    onToolChange={handleMarkupToolChange}
+                    disabled={busy}
+                  />
+                  <p className="field__help">{markupHint}</p>
+
+                  <MarkupInspector
+                    selected={selectedMark}
+                    style={mkStyle}
+                    onStyleChange={(patch) => setMkStyle((prev) => ({ ...prev, ...patch }))}
+                    onUpdate={updateMark}
+                    onDelete={deleteMark}
+                    tool={markupTool}
+                    total={marks.length}
+                    disabled={busy}
+                  />
+
+                  <div className="btn-row" style={{ marginTop: 12 }}>
+                    <button
+                      type="button"
+                      className="btn btn--primary"
+                      onClick={handleApplyMarkup}
+                      disabled={busy || blocked !== null}
+                    >
+                      {busy ? "Applying…" : markupApplyLabel}
+                    </button>
+                    {marks.length > 0 && (
+                      <button
+                        type="button"
+                        className="btn btn--ghost"
+                        onClick={() => {
+                          setMarks([]);
+                          setSelectedId(null);
+                        }}
+                        disabled={busy}
+                      >
+                        Clear marks
+                      </button>
+                    )}
+                  </div>
+                </>
+              )}
             </div>
           </div>
 
           <div className="pdf-editor__grid">
             <div className="pdf-editor__grid-head">
               <h2 className="pdf-editor__grid-title">
-                {tool === "reorder" ? "New page order" : "Pages"}
+                {mode === "markup" ? "Pages" : tool === "reorder" ? "New page order" : "Pages"}
               </h2>
             </div>
             <PdfPageGrid
               pages={gridPages}
               loading={thumbs.loading}
               error={thumbs.error}
-              marked={tool === "reorder" ? [] : marked}
-              action={tool === "delete" ? "delete" : "select"}
-              onToggle={tool === "reorder" ? undefined : togglePage}
-              onMove={tool === "reorder" ? movePage : undefined}
-              previewRotation={tool === "rotate" ? degrees : 0}
-              label={tool === "reorder" ? "Pages in their new order" : "Pages"}
+              marked={mode === "markup" ? [viewPage] : tool === "reorder" ? [] : marked}
+              action={mode !== "markup" && tool === "delete" ? "delete" : "select"}
+              onToggle={mode === "markup" ? setViewPage : tool === "reorder" ? undefined : togglePage}
+              onMove={mode === "pages" && tool === "reorder" ? movePage : undefined}
+              previewRotation={mode === "pages" && tool === "rotate" ? degrees : 0}
+              label={mode === "markup" ? "Open a page" : tool === "reorder" ? "Pages in their new order" : "Pages"}
             />
             {!thumbs.error && (
               <p className="page-grid__summary" role="status">
-                {blocked ?? summary}
+                {mode === "markup"
+                  ? marks.length > 0
+                    ? `${marks.length} mark${marks.length === 1 ? "" : "s"} pending — ${blocked ?? "ready to apply."}`
+                    : "Click a tool and drag on the page to add your first mark."
+                  : (blocked ?? summary)}
               </p>
             )}
           </div>

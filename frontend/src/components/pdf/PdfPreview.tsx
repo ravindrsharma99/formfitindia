@@ -25,6 +25,12 @@ export interface PdfPreviewProps {
    * shared `ImageCropper`.
    */
   onImageUrl?: (url: string | null) => void;
+  /**
+   * Receives the rendered page's size in PDF points (as the reader sees it) plus
+   * the 1-based page number — or null when the preview is cleared. This is what
+   * lets an overlay convert screen pixels into exact PDF coordinates.
+   */
+  onPageInfo?: (info: { page: number; width: number; height: number } | null) => void;
   /** Rendered on top of the page image, inside the same box (for live overlays). */
   overlay?: ReactNode;
   /** CSS transform applied to the page image (e.g. rotate) — overlay is NOT transformed. */
@@ -76,6 +82,7 @@ export function PdfPreview({
   className,
   onPageSize,
   onImageUrl,
+  onPageInfo,
   overlay,
   rotation = 0,
   dpi = DEFAULT_DPI,
@@ -94,12 +101,14 @@ export function PdfPreview({
   const onPageCountRef = useRef(onPageCount);
   const onPageSizeRef = useRef(onPageSize);
   const onImageUrlRef = useRef(onImageUrl);
+  const onPageInfoRef = useRef(onPageInfo);
 
   // Keep the latest callbacks without re-triggering the render request.
   useEffect(() => {
     onPageCountRef.current = onPageCount;
     onPageSizeRef.current = onPageSize;
     onImageUrlRef.current = onImageUrl;
+    onPageInfoRef.current = onPageInfo;
   });
 
   const releaseUrl = useCallback(() => {
@@ -143,6 +152,7 @@ export function PdfPreview({
       setLoading(false);
       setTotalPages(0);
       onImageUrlRef.current?.(null);
+      onPageInfoRef.current?.(null);
       return;
     }
 
@@ -167,6 +177,8 @@ export function PdfPreview({
           throw new Error(await readPreviewError(response));
         }
         const count = Number(response.headers.get("X-Page-Count"));
+        const boxW = Number(response.headers.get("X-Page-Width"));
+        const boxH = Number(response.headers.get("X-Page-Height"));
         const blob = await response.blob();
         if (cancelled) return;
 
@@ -182,6 +194,10 @@ export function PdfPreview({
         onImageUrlRef.current?.(objectUrl);
         if (previous) URL.revokeObjectURL(previous);
         setLoading(false);
+
+        if (Number.isFinite(boxW) && Number.isFinite(boxH) && boxW > 0 && boxH > 0) {
+          onPageInfoRef.current?.({ page: currentPage, width: boxW, height: boxH });
+        }
       })
       .catch((err: unknown) => {
         if (cancelled) return;
