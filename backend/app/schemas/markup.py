@@ -44,6 +44,10 @@ RECT_KINDS = frozenset(
     }
 )
 
+#: Kinds drawn from one corner of their box to the other, where the rectangle may
+#: run backwards to record the direction the user dragged.
+_DIRECTIONAL_KINDS = frozenset({"line", "arrow"})
+
 FontFamily = Literal["helvetica", "times", "courier"]
 
 
@@ -88,9 +92,16 @@ class MarkupItem(BaseModel):
                 raise ValueError(f"A '{self.kind}' mark needs a rectangle.")
             if not all(math.isfinite(value) for value in self.rect):
                 raise ValueError("Mark coordinates must be finite numbers.")
-            left, top, right, bottom = self.rect
-            if right < left or bottom < top:
-                raise ValueError("A mark's rectangle must be (left, top, right, bottom).")
+            # Lines and arrows are drawn from (left, top) to (right, bottom), so
+            # their rectangle is allowed to run "backwards" to encode the direction
+            # the user dragged (an arrow may point up-left as easily as down-right).
+            # Every other mark is positioned by a normalised box.
+            if self.kind not in _DIRECTIONAL_KINDS:
+                left, top, right, bottom = self.rect
+                if right < left or bottom < top:
+                    raise ValueError(
+                        "A mark's rectangle must be (left, top, right, bottom)."
+                    )
 
         if self.kind == "text" and not (self.text or "").strip():
             raise ValueError("A text mark needs some text.")
